@@ -88,9 +88,12 @@ export function setHttpClock(next = {}) {
  * whose board fails (5xx, cut, no answer) must not silence the others: its
  * failures are kept under a key of its own (`entry`). A 429 is about us, not
  * about a stop: it pauses the whole source.
- * @type {Map<string, { until: number, failures: number }>}
+ * `order` places the pause among the requests sent (see `recordSuccess`).
+ * @type {Map<string, { until: number, failures: number, order: number, status?: number }>}
  */
 const pauses = new Map();
+/** Counts the requests sent and the pauses taken, in the order they happen. */
+let events = 0;
 
 /** @param {string} url */
 export function sourceKey(url) {
@@ -140,15 +143,25 @@ export function pauseFor(failures, asked) {
 }
 
 function recordFailure(key, asked, atLeast = 0, status = undefined) {
-  const failures = Math.max((pauses.get(key)?.failures ?? 0) + 1, atLeast);
+  const last = pauses.get(key);
+  const failures = Math.max((last?.failures ?? 0) + 1, atLeast);
   const ms = pauseFor(failures, asked);
-  pauses.set(key, { until: clock.monotonic() + ms, failures, status });
+  // A second failure already on its way never shortens the pause asked before.
+  const until = Math.max(last?.until ?? 0, clock.monotonic() + ms);
+  pauses.set(key, { until, failures, status, order: ++events });
   logger.warn(`${key}: failure #${failures}, paused for ${Math.round(ms / 1000)} s`);
   schedulePausesSave();
 }
 
-function recordSuccess(key) {
-  if (!pauses.has(key)) return;
+/**
+ * A good answer lifts a pause, unless its request had left before the pause:
+ * the stops are read side by side, and an answer already on its way says
+ * nothing of the 429 another one just got.
+ * @param {string} key
+ * @param {number} sentAt the place of the request in `events`
+ */
+function recordSuccess(key, sentAt) {
+  if (!(pauses.get(key)?.order < sentAt)) return;
   pauses.delete(key);
   schedulePausesSave();
 }
@@ -253,7 +266,7 @@ export async function loadPauses() {
       if (!Number.isFinite(left) || left <= 0 || left > PAUSE_MAX_MS) continue;
       if (!Number.isInteger(failures) || failures < 1 || failures > 64) continue;
       // A pause taken in this run since the start wins over the saved one.
-      if (!pauses.has(key)) pauses.set(key, { until: monoNow + left, failures });
+      if (!pauses.has(key)) pauses.set(key, { until: monoNow + left, failures, order: 0 });
     }
   } catch (err) {
     if (err.code !== 'ENOENT' && !stopped) {
@@ -321,6 +334,7 @@ export async function request(
   if (left > 0) {
     throw new SourcePausedError(new URL(url).host, left, longestPause(url, entry)?.status);
   }
+  const sentAt = ++events;
   let response;
   try {
     response = await fetch(url, {
@@ -340,8 +354,8 @@ export async function request(
       response.status,
     );
   } else {
-    recordSuccess(key);
-    recordSuccess(sourceKey(url));
+    recordSuccess(key, sentAt);
+    recordSuccess(sourceKey(url), sentAt);
   }
   responseKeys.set(response, key);
   return response;

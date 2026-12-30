@@ -16,6 +16,7 @@ import { STATUS_LABELS } from '../devices/networkMessages.js';
 import { MESSAGE_STATUS } from '../api/messages.js';
 import { recordReading } from '../devices/readings.js';
 import { normalizeRoute } from '../api/stops.js';
+import { timingOf } from './triggers.js';
 
 /** Keys of the `scene_actions` declared in the manifest. Never rename one. */
 export const SCENE_ACTION_KEYS = {
@@ -49,7 +50,9 @@ export const SCENE_ACTIONS = {
     return {
       route: next?.route ?? '',
       minutes: next?.minutes ?? null,
+      ...timingOf(next, config.language),
       following_minutes: following?.minutes ?? null,
+      following_realtime: following?.realtime ?? null,
       summary: formatSummary(departures.slice(0, config.max_departures), config.language),
       count: departures.length,
     };

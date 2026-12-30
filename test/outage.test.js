@@ -125,6 +125,7 @@ test('a stop whose board keeps failing shows 999, no route and "no data", then r
   assert.equal(lastState(gladys, `${STOP_ID}:departure_1`), 2);
   assert.equal(reports, 0);
   // The third: unknown everywhere, and the status line told.
+  clearRealtimeCache();
   const err = await poll(gladys, STOP_ID);
   assert.ok(err instanceof Error);
   assert.equal(calls.length, 1, 'the paused stop is not asked again');
@@ -138,12 +139,13 @@ test('a stop whose board keeps failing shows 999, no route and "no data", then r
   assert.equal(reports, 1);
   const published = gladys.published.length;
   await poll(gladys, STOP_ID);
-  assert.equal(gladys.published.length, published, 'the unknown states are published once');
+  assert.equal(gladys.published.length, published, 'the same unknown states are not sent again');
+  assert.equal(reports, 1);
 
   // The status line names it, and still attributes what the other shows (M4).
   const status = describeStatus(gladys, config);
   assert.equal(status.connected, true, 'the other stop still shows its values');
-  assert.match(status.message.fr, /Prochain essai/);
+  assert.match(status.message.fr, /L’intégration réessaie seule/);
   assert.match(status.message.fr, /1 appareil/);
   assert.match(status.message.en, /1 device\(s\) show/);
   assert.ok(status.message.en.endsWith(attribution(lastDates()).en), status.message.en);
@@ -154,10 +156,11 @@ test('a stop whose board keeps failing shows 999, no route and "no data", then r
   restoreFetch();
   stubFetch(up);
   clearPauses();
+  clearRealtimeCache();
   assert.equal(await poll(gladys, STOP_ID), 'ok');
   assert.equal(lastState(gladys, `${STOP_ID}:departure_1`), 2);
   assert.equal(reports, 2);
-  assert.doesNotMatch(describeStatus(gladys, config).message.fr, /Prochain essai/);
+  assert.doesNotMatch(describeStatus(gladys, config).message.fr, /réessaie seule/);
 });
 
 test('every created device in outage: the integration is not "connected"', async () => {
@@ -187,6 +190,36 @@ test('a stop not served today says so, never "no departure"', async () => {
   assert.equal(await poll(gladys, OTHER_ID), 'ok');
   assert.equal(lastText(gladys, `${OTHER_ID}:departures`), 'Aucun passage dans les 30 min');
   assert.equal(describeStatus(gladys, config).connected, true);
+});
+
+test('the cause on screen is the present one, and says no duration that would freeze', async () => {
+  const gladys = createdGladys();
+  let reports = 0;
+  setOutageListener(() => {
+    reports += 1;
+  });
+  const summary = () => lastText(gladys, `${STOP_ID}:departures`);
+  const fail = async (routes) => {
+    stubFetch(routes);
+    clearRealtimeCache();
+    assert.ok((await poll(gladys, STOP_ID)) instanceof Error);
+  };
+  // The same board, never updated, read again as it gets older.
+  const now = Date.now();
+  const old = (age) => ({ [BOARD]: board(now, [], { age }) });
+  for (let i = 0; i < OUTAGE_AFTER_FAILURES; i += 1) await fail(old(780));
+  const first = summary();
+  assert.match(first, /^Rien d’annoncé à l’arrêt 2101 depuis le \d\d\/\d\d\/\d{4} \d\d:\d\d /);
+  assert.doesNotMatch(first, /\d (min|h)\b/);
+  assert.equal(reports, 1);
+  // The source moves on, then fails in another way: the text and the status
+  // line follow.
+  await fail(old(700));
+  await fail({ [BOARD]: { status: 503, body: '' } });
+  assert.match(summary(), /HTTP 503/);
+  assert.match(describeStatus(gladys, config).message.fr, /HTTP 503/);
+  assert.ok(reports >= 2, `${reports}`);
+  assert.equal(lastState(gladys, `${STOP_ID}:departure_1`), NO_DEPARTURE_MINUTES);
 });
 
 test('an error without an explanation shows the plain "no data"', () => {

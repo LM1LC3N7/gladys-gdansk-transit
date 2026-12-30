@@ -32,7 +32,7 @@
   {
     "name": "a success does not lift the pause",
     "file": "src/api/http.js",
-    "from": "    recordSuccess(key);\n",
+    "from": "    recordSuccess(key, sentAt);\n",
     "to": "\n"
   },
   {
@@ -68,8 +68,8 @@
   {
     "name": "restored pause on the wall clock",
     "file": "src/api/http.js",
-    "from": "pauses.set(key, { until: monoNow + left, failures })",
-    "to": "pauses.set(key, { until: left, failures })"
+    "from": "pauses.set(key, { until: monoNow + left, failures, order: 0 })",
+    "to": "pauses.set(key, { until: left, failures, order: 0 })"
   },
   {
     "name": "a pause decided on the wall clock",
@@ -188,7 +188,7 @@
   {
     "name": "a good stop does not lift the count of the source",
     "file": "src/api/http.js",
-    "from": "    recordSuccess(sourceKey(url));\n",
+    "from": "    recordSuccess(sourceKey(url), sentAt);\n",
     "to": ""
   },
   {
@@ -284,14 +284,14 @@
   {
     "name": "the terminating vehicles shown",
     "file": "src/api/realtime.js",
-    "from": "    .filter((run) => !setsDownOnly(stop, run))\n",
+    "from": "    if (setsDownOnly(stop, run)) continue;\n",
     "to": ""
   },
   {
     "name": "a vehicle under two runs shown twice",
     "file": "src/api/realtime.js",
-    "from": "    .filter(({ departure }) => !seen.has(departure) && seen.add(departure))\n",
-    "to": ""
+    "from": "merged.get(run.departure)",
+    "to": "undefined"
   },
   {
     "name": "two vehicles at once shown as one",
@@ -344,8 +344,8 @@
   {
     "name": "a read of the old configuration kept",
     "file": "src/api/realtime.js",
-    "from": "if (inFlight.get(id) === promise) boards.set(id, board);",
-    "to": "boards.set(id, board);"
+    "from": "    if (inFlight.get(id) === promise) boards.set(id, read);",
+    "to": "    boards.set(id, read);"
   },
   {
     "name": "a stop served the board of another",
@@ -416,7 +416,7 @@
   {
     "name": "an unknown tram line read as a bus",
     "file": "src/api/stops.js",
-    "from": "/^\\d{1,2}$/.test(label) || label === 'N0'",
+    "from": "/^[1-9]\\d?$/.test(label) || label === 'N0'",
     "to": "label === 'N0'"
   },
   {
@@ -452,8 +452,8 @@
   {
     "name": "a message without a line is about nobody",
     "file": "src/api/messages.js",
-    "from": "numbers.length > 0 ? numbers.map(modeOfLine) : messages.keys()",
-    "to": "numbers.map(modeOfLine)"
+    "from": "const concerned = clear && modes.size > 0 ? modes : messages.keys();",
+    "to": "const concerned = modes;"
   },
   {
     "name": "the message unbounded",
@@ -482,7 +482,7 @@
   {
     "name": "the end of the messages not fired",
     "file": "src/scenes/triggers.js",
-    "from": "was.status === MESSAGE_STATUS.MESSAGE && line.status === MESSAGE_STATUS.CLEAR",
+    "from": "was.messages.length > 0 && line.status === MESSAGE_STATUS.CLEAR",
     "to": "false"
   },
   {
@@ -508,5 +508,347 @@
     "file": "src/config.js",
     "from": "      MIN_MESSAGES_POLL_FREQUENCY,\n",
     "to": ""
+  },
+  {
+    "name": "a scheduled departure starts the scenes that wait for a live one",
+    "file": "src/scenes/triggers.js",
+    "from": ": [TRACKING.ALL];",
+    "to": ": [TRACKING.LIVE, TRACKING.ALL];"
+  },
+  {
+    "name": "a tracked departure does not answer the scenes that count both",
+    "file": "src/scenes/triggers.js",
+    "from": "? [TRACKING.LIVE, TRACKING.ALL]",
+    "to": "? [TRACKING.LIVE]"
+  },
+  {
+    "name": "the scheduled time of a run once tracked counts",
+    "file": "src/scenes/triggers.js",
+    "from": "    if (run.tracked && !departure.realtime) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "a run is not known as tracked",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.tracked ||= departure.realtime;\n",
+    "to": ""
+  },
+  {
+    "name": "a mark fires again when the estimate swings",
+    "file": "src/scenes/triggers.js",
+    "from": "        if (run.fired.has(mark)) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "scheduled then tracked fires twice",
+    "file": "src/scenes/triggers.js",
+    "from": "const mark = markOf(tracking, threshold);",
+    "to": "const mark = `${tracking}:${threshold}:${departure.realtime}`;"
+  },
+  {
+    "name": "one mark for both kinds of scenes",
+    "file": "src/scenes/triggers.js",
+    "from": "const mark = markOf(tracking, threshold);",
+    "to": "const mark = `${threshold}`;"
+  },
+  {
+    "name": "a run that appears near fires",
+    "file": "src/scenes/triggers.js",
+    "from": "      if (!run.above.has(threshold)) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "the runs are never forgotten",
+    "file": "src/scenes/triggers.js",
+    "from": "now - run.seenAt > FORGET_RUN_MS",
+    "to": "false"
+  },
+  {
+    "name": "a run is forgotten while it is listed",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.seenAt = now;\n",
+    "to": "    run.seenAt ??= now;\n"
+  },
+  {
+    "name": "an event refused by Gladys is lost",
+    "file": "src/scenes/triggers.js",
+    "from": "      if (wasNotTaken(err)) refused?.();\n",
+    "to": ""
+  },
+  {
+    "name": "an outage compares across the hole",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.above.clear();\n",
+    "to": ""
+  },
+  {
+    "name": "an outage forgets what was sent",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.above.clear();\n",
+    "to": "    run.above.clear();\n    run.fired.clear();\n"
+  },
+  {
+    "name": "the scene is told that a scheduled time is tracked",
+    "file": "src/scenes/triggers.js",
+    "from": "return { realtime: departure.realtime,",
+    "to": "return { realtime: true,"
+  },
+  {
+    "name": "the words of the scene do not tell tracked from scheduled",
+    "file": "src/scenes/triggers.js",
+    "from": "departure.realtime ? TIMING_LABELS.live : TIMING_LABELS.scheduled",
+    "to": "TIMING_LABELS.live"
+  },
+  {
+    "name": "a doubtful message never ends",
+    "file": "src/scenes/triggers.js",
+    "from": "was.messages.length > 0 &&",
+    "to": "was.status === MESSAGE_STATUS.MESSAGE &&"
+  },
+  {
+    "name": "the action does not say how the time is known",
+    "file": "src/scenes/actions.js",
+    "from": "      ...timingOf(next, config.language),\n",
+    "to": ""
+  },
+  {
+    "name": "the action does not say it of the following one",
+    "file": "src/scenes/actions.js",
+    "from": "following?.realtime ?? null",
+    "to": "null"
+  },
+  {
+    "name": "a real bus over an hour late hidden",
+    "file": "src/api/realtime.js",
+    "from": "2 * 60 * 60;",
+    "to": "60 * 60;"
+  },
+  {
+    "name": "the scheduled twin shown, not the tracked one",
+    "file": "src/api/realtime.js",
+    "from": "(twin.realtime ? twin : run)",
+    "to": "twin"
+  },
+  {
+    "name": "the identity of a departure follows the order of the list",
+    "file": "src/api/realtime.js",
+    "from": "run.tripId < twin.tripId ? run.tripId : twin.tripId",
+    "to": "run.tripId"
+  },
+  {
+    "name": "a failed board is asked again at once",
+    "file": "src/api/realtime.js",
+    "from": "        keep({ mono, error });\n",
+    "to": ""
+  },
+  {
+    "name": "the age of a board frozen in its text",
+    "file": "src/api/realtime.js",
+    "from": "Nothing announced at stop ${id} since ${since.en}",
+    "to": "Nothing announced at stop ${id} since ${minutes} min"
+  },
+  {
+    "name": "a failed widget read is asked again at once",
+    "file": "src/devices/readings.js",
+    "from": "latest.set(blueprint.key, { error, at: performance.now() });",
+    "to": ""
+  },
+  {
+    "name": "a good answer already on its way lifts a 429",
+    "file": "src/api/http.js",
+    "from": "if (!(pauses.get(key)?.order < sentAt)) return;",
+    "to": "if (!pauses.has(key)) return;"
+  },
+  {
+    "name": "a second 429 shortens the pause",
+    "file": "src/api/http.js",
+    "from": "Math.max(last?.until ?? 0, clock.monotonic() + ms)",
+    "to": "clock.monotonic() + ms"
+  },
+  {
+    "name": "the cause of an outage is never refreshed",
+    "file": "src/devices/index.js",
+    "from": "  if (!inOutage) return;\n",
+    "to": "  if (!entered) return;\n"
+  },
+  {
+    "name": "the status line does not follow the cause",
+    "file": "src/devices/outage.js",
+    "from": "if (entry.userMessage?.en !== before) notify();",
+    "to": ""
+  },
+  {
+    "name": "the status line told at every failure",
+    "file": "src/devices/outage.js",
+    "from": "if (entry.userMessage?.en !== before) notify();",
+    "to": "notify();"
+  },
+  {
+    "name": "the null date of a database hides a message",
+    "file": "src/api/messages.js",
+    "from": "  if (text < FIRST_YEAR) return null;\n",
+    "to": ""
+  },
+  {
+    "name": "a day that does not exist read",
+    "file": "src/api/messages.js",
+    "from": " || !new Date(midnight).toISOString().startsWith(day)",
+    "to": ""
+  },
+  {
+    "name": "an unreadable date is certain",
+    "file": "src/api/messages.js",
+    "from": "  if ((!from && !isMissing(publishFrom)) || (!to && !isMissing(publishTo))) return false;\n",
+    "to": ""
+  },
+  {
+    "name": "an unreadable start is certain",
+    "file": "src/api/messages.js",
+    "from": "(!from && !isMissing(publishFrom)) || ",
+    "to": ""
+  },
+  {
+    "name": "a missing date is a doubt",
+    "file": "src/api/messages.js",
+    "from": "(!to && !isMissing(publishTo))",
+    "to": "!to"
+  },
+  {
+    "name": "a period that ends before it starts hides a message",
+    "file": "src/api/messages.js",
+    "from": "return from.wall.slice(0, length) <= to.wall.slice(0, length);",
+    "to": "return true;"
+  },
+  {
+    "name": "a line that is not one is a bus",
+    "file": "src/api/stops.js",
+    "from": "? 'bus' : null;",
+    "to": "? 'bus' : 'bus';"
+  },
+  {
+    "name": "a line that is not text ignored",
+    "file": "src/api/messages.js",
+    "from": "readable.length === items.length && ",
+    "to": ""
+  },
+  {
+    "name": "a line not recognised is only about the others",
+    "file": "src/api/messages.js",
+    "from": "const concerned = clear && modes.size > 0 ?",
+    "to": "const concerned = modes.size > 0 ?"
+  },
+  {
+    "name": "a doubtful line is certain",
+    "file": "src/api/messages.js",
+    "from": "modes.has(mode) || (clear && modes.size === 0)",
+    "to": "true"
+  },
+  {
+    "name": "a doubtful date shown as in force",
+    "file": "src/api/messages.js",
+    "from": "about && clearPeriod && written",
+    "to": "about && written"
+  },
+  {
+    "name": "a message without a text is certain",
+    "file": "src/api/messages.js",
+    "from": "about && clearPeriod && written",
+    "to": "about && clearPeriod"
+  },
+  {
+    "name": "an entry not read is \"no message\"",
+    "file": "src/api/messages.js",
+    "from": "messages.get(id).length > 0 || unread",
+    "to": "messages.get(id).length > 0"
+  },
+  {
+    "name": "a doubtful message is \"no message\"",
+    "file": "src/api/messages.js",
+    "from": "messages.get(id).length > 0 || unread",
+    "to": "unread"
+  },
+  {
+    "name": "more messages announced than given is \"no message\"",
+    "file": "src/api/messages.js",
+    "from": " || payload.count > results.length;",
+    "to": ";"
+  },
+  {
+    "name": "the scenes start on scheduled times by default",
+    "file": "gladys-assistant-integration.json",
+    "from": "\"default\": \"live\"",
+    "to": "\"default\": \"all\""
+  },
+  {
+    "name": "a lost answer sends the scene again",
+    "file": "src/scenes/triggers.js",
+    "from": "if (wasNotTaken(err)) refused?.();",
+    "to": "refused?.();"
+  },
+  {
+    "name": "a refusal of Gladys is not tried again",
+    "file": "src/scenes/triggers.js",
+    "from": "  if (err instanceof GladysApiError) return true;\n",
+    "to": ""
+  },
+  {
+    "name": "a connection refused is not tried again",
+    "file": "src/scenes/triggers.js",
+    "from": "NOT_CONNECTED.has(cause?.code) || ",
+    "to": ""
+  },
+  {
+    "name": "a failed connect is not tried again",
+    "file": "src/scenes/triggers.js",
+    "from": " || cause?.syscall === 'connect'",
+    "to": ""
+  },
+  {
+    "name": "the addresses tried are not looked at",
+    "file": "src/scenes/triggers.js",
+    "from": "[err?.cause, ...(err?.cause?.errors ?? [])]",
+    "to": "[err?.cause]"
+  },
+  {
+    "name": "a refused event is tried without end",
+    "file": "src/scenes/triggers.js",
+    "from": "crossings.push({ departure, threshold: lowest, tracking });",
+    "to": "crossings.push({ departure, threshold: lowest, tracking, refused: () => run.refused.add(markOf(tracking, lowest)) });"
+  },
+  {
+    "name": "a refused event is kept beyond the next read",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.refused = new Set();\n    if",
+    "to": "    if"
+  },
+  {
+    "name": "a mark passed by a lower one is sent late",
+    "file": "src/scenes/triggers.js",
+    "from": "const lowest = DEPARTURE_THRESHOLDS.find(",
+    "to": "const lowest = DEPARTURE_THRESHOLDS.findLast("
+  },
+  {
+    "name": "a refused mark no longer true is sent",
+    "file": "src/scenes/triggers.js",
+    "from": "departure.minutes <= threshold && run.fired",
+    "to": "run.fired"
+  },
+  {
+    "name": "a late event for a vehicle that left",
+    "file": "src/scenes/triggers.js",
+    "from": "    if (departure.gone) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "an outage keeps a refused event",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.refused.clear();\n",
+    "to": ""
+  },
+  {
+    "name": "a vehicle that left is not known as gone",
+    "file": "src/api/realtime.js",
+    "from": "gone: run.time < nowSeconds",
+    "to": "gone: false"
   }
 ]

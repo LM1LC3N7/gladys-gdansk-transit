@@ -13,10 +13,13 @@
 // core would have served a card that old anyway. Past that, the widget reads
 // again, and the widgets asking at the same moment share that one read.
 //
+// A failed read of a widget stands as long as a good one: a source that refuses
+// must not be asked again by every dashboard shown.
+//
 // The scene actions do not go through here: they promise a fresh read.
 // -----------------------------------------------------------------------------
 
-/** @type {Map<string, { reading: unknown, at: number }>} per blueprint key; `at` on the monotonic clock. */
+/** @type {Map<string, { reading?: unknown, error?: Error, at: number }>} per blueprint key; `at` on the monotonic clock. */
 const latest = new Map();
 
 /** @type {Map<string, Promise<unknown>>} reads in flight, per blueprint key. */
@@ -47,7 +50,7 @@ export function sharedReading(blueprint, config, { maxAgeMs, now = performance.n
   // (a time that did not come from this clock) is stale, never fresh.
   const age = last ? now - last.at : NaN;
   if (last && age >= 0 && age < maxAgeMs) {
-    return Promise.resolve(last.reading);
+    return last.error ? Promise.reject(last.error) : Promise.resolve(last.reading);
   }
   const pending = inFlight.get(blueprint.key);
   if (pending) {
@@ -55,10 +58,19 @@ export function sharedReading(blueprint, config, { maxAgeMs, now = performance.n
   }
   const promise = Promise.resolve()
     .then(() => blueprint.read(config))
-    .then((reading) => {
-      recordReading(blueprint.key, reading);
-      return reading;
-    })
+    .then(
+      (reading) => {
+        recordReading(blueprint.key, reading);
+        return reading;
+      },
+      (error) => {
+        // Not after a configuration change, which dropped this read.
+        if (inFlight.get(blueprint.key) === promise) {
+          latest.set(blueprint.key, { error, at: performance.now() });
+        }
+        throw error;
+      },
+    )
     .finally(() => {
       if (inFlight.get(blueprint.key) === promise) {
         inFlight.delete(blueprint.key);

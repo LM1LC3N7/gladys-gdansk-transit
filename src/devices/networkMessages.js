@@ -107,7 +107,7 @@ export function createMessagesBlueprint() {
       return fetchMessages();
     },
 
-    /** Everything "unknown", with the cause as its message: published once. */
+    /** Everything "unknown", with the cause as its message (src/devices/outage.js). */
     outageStates(gladys, config, err) {
       const message = err?.userMessage?.[config.language] ?? '';
       return states(

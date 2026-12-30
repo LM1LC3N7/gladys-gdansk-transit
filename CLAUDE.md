@@ -79,7 +79,7 @@ src/devices/publish.js        publishes only to the features the created device 
 src/devices/readings.js       last reading per device, shared with the widgets
 src/devices/refreshLoop.js    the container's own ticker over the created devices
 src/devices/outage.js         reads failing in a row: unknown states once, status line
-src/scenes/triggers.js        scene events, computed between two polls of a device
+src/scenes/triggers.js        scene events, computed from the consecutive polls of a device
 src/scenes/actions.js         scene actions: a fresh read handed to the scene
 src/widgets/index.js          dashboard widgets
 scripts/update-stops.mjs      generates gtfs/ from the static GTFS (no dependency)
@@ -102,7 +102,9 @@ cards.
   ~10 KB, `max-age=20`, with a `Date`. `lastUpdate` is 20 s old (60 s at most)
   for a served stop, hours old for one without any run that day. An unknown stop
   answers 200 with an **empty body**. Runs scheduled within 30 minutes, and the
-  late ones. `status` REALTIME ⇔ a delay and a vehicle. `trip` names the run,
+  late ones. `status` REALTIME ⇔ a delay and a vehicle; a late run stays
+  SCHEDULED, at its scheduled time, until it has an estimate (42-44 min ahead
+  seen): **never start a scene on a scheduled time by default**. `trip` names the run,
   `tripId` its variant (the middle part of the GTFS trip_id), `vehicleService`
   the duty. Terminating vehicles are listed too.
 - **Messages**: `files.cloudgdansk.pl/d/otwarte-dane/ztm/bsk.json?v=2`, rebuilt

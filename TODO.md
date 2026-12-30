@@ -30,9 +30,12 @@
   one, those without any run that day, but a source that stopped looks the
   same.
 - **Dates judged on the server's clock** (`Date` header), ours without it.
-- **Delays** over 60 minutes or more than 15 minutes early, and predictions not
+- **Delays** over 2 hours or more than 15 minutes early, and predictions not
   refreshed for 10 minutes: shown at the scheduled time ("~"), gone once it is
-  past. Up to 4 hours seen. No tighter bound at the first stop (as Poznań has):
+  past. Two hours is twice the longest delay met where one can board: 3 593 s
+  (155-02) and 3 513 s (156-09) on 2026-12-30, in five boards of the whole network
+  (42 000 entries) and the review. The longer ones, up to 6.6 h, were all at the
+  end of a run, where nobody boards. No tighter bound at the first stop (as Poznań has):
   checked on 369 departures, up to 40 min late there, none early, and the
   estimate is ahead of now and close to the ones of the next stops: a real
   prediction, not the time gone by.
@@ -44,9 +47,24 @@
   (`<route>:<variant>` that never boards at the stop), else by the destination
   bearing the name of the stop.
 - **A failure pauses its stop only**, a 429 all of them (`entry` in
-  `src/api/http.js`).
+  `src/api/http.js`). A pause is only lifted by a request sent after it. A
+  failed read stands as long as a good one (about 55 s) for the widgets.
+- **Scenes wait for a vehicle tracked live** by default: a late run stays at its
+  scheduled time until its estimate comes (42 to 44 min ahead on 2026-12-30),
+  so "~0 min" became "43 min". The `tracking` field ("live" or "all") is a
+  select, not a checkbox: Gladys refuses a boolean in a trigger. It only
+  compares for equality: a tracked crossing is sent twice, once per value, and
+  the field is required (an empty one would match both).
+- **One event per run (scheduled time included), mark and `tracking` value**,
+  never armed again. Known while the container runs: a restart forgets it.
+  An answer of Gladys that is lost (timeout, connection cut) counts as sent. A
+  refusal, or a connection never made: one more try, at the next read, for the
+  lowest mark still true, never for a vehicle that has left.
+- **Texts left on a device carry a date, never a duration**: they stay there
+  while the outage lasts. They are sent again only when they change.
 - **Traffic messages**: "a message is in force", no severity: the source gives
-  none. A date that cannot be read never hides a message.
+  none. A message in an unexpected form (date, line, no text, entry not read) is
+  "unknown" with its text, never "no message".
 - **Workflows**: the template's `.github/` is kept, nothing changed by hand.
 - **No `keywords`** in the manifest; `countries: ["PL"]` with
   `gladys_version: ">=5.3.0"`.

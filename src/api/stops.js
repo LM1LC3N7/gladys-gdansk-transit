@@ -102,15 +102,17 @@ export function setsDownOnly(stop, { routeId, variant, headsign, startsHere }) {
 /**
  * The mode of a line named in a message: "tram" or "bus" (every other line).
  * A line the table does not know is a tram from 1 to 99, as the source numbers
- * them, and N0, the night tram.
+ * them, and N0, the night tram; a bus with three digits, or letters then digits
+ * ("N14", "M33"). Anything else ("8 i 9", "linia 8") is no line number: null.
  * @param {unknown} line
- * @returns {'tram' | 'bus'}
+ * @returns {'tram' | 'bus' | null}
  */
 export function modeOfLine(line) {
   const label = normalizeRoute(line);
   const known = loadRoutes().modes.get(label);
   if (known) return known === 'tram' ? 'tram' : 'bus';
-  return /^\d{1,2}$/.test(label) || label === 'N0' ? 'tram' : 'bus';
+  if (/^[1-9]\d?$/.test(label) || label === 'N0') return 'tram';
+  return /^(?:\d{3}|[A-Z]{1,2}\d{1,3})$/.test(label) ? 'bus' : null;
 }
 
 /**

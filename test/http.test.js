@@ -128,6 +128,45 @@ test('a good answer of an entry lifts its own count of failures', async () => {
   assert.equal(pausedFor(TRIPS, '2101'), PAUSE_MIN_MS, 'one minute again, not two');
 });
 
+test('a 429 is only lifted by an answer to a request sent after it', async () => {
+  // Two stops read side by side: the 200 of one was on its way when the other
+  // got its 429.
+  const answers = {};
+  const real = globalThis.fetch;
+  globalThis.fetch = (url) =>
+    new Promise((resolve) => {
+      answers[String(url).slice(-4)] = (status, headers = {}) =>
+        resolve(new Response('{}', { status, headers }));
+    });
+  try {
+    const other = NETWORK.departures.urlOf('2102');
+    const late = request(other, { entry: '2102' });
+    const third = request(NETWORK.departures.urlOf('1016'), { entry: '1016' });
+    const refused = request(TRIPS, { entry: '2101' });
+    answers[2101](429, { 'Retry-After': '3600' });
+    await refused;
+    answers[2102](200);
+    await late;
+    assert.equal(pausedFor(TRIPS, '2101'), 3_600_000);
+    assert.equal(pausedFor(other, '2102'), 3_600_000);
+    // A second 429 on its way, without a delay, does not shorten it either.
+    answers[1016](429);
+    await third;
+    assert.equal(pausedFor(TRIPS, '2101'), 3_600_000);
+    // Once over, a good answer lifts it and its count.
+    clock.advance(3_600_000);
+    const next = request(TRIPS, { entry: '2101' });
+    answers[2101](200);
+    await next;
+    const again = request(TRIPS, { entry: '2101' });
+    answers[2101](429);
+    await again;
+    assert.equal(pausedFor(TRIPS, '2101'), PAUSE_MIN_MS);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test('a pause stops only its own source: the messages still answer', async () => {
   const calls = stubFetch({
     '/departures': { status: 429, body: '' },
@@ -219,14 +258,16 @@ test('the wall clock jumping neither lifts nor stretches a pause', async () => {
   assert.equal(pausedFor(TRIPS), PAUSE_MIN_MS);
 });
 
-test('a paused board tells the user when the next try is, and sends nothing', async () => {
+test('a paused board says the integration tries again, without a time that would freeze', async () => {
   const calls = stubFetch({ '/departures': { status: 503, body: '<html>busy</html>' } });
   const config = normalizeConfig({ stops: '2101' });
   await assert.rejects(fetchDepartures(config, STOP), RealtimeApiError);
+  clearRealtimeCache();
   await assert.rejects(fetchDepartures(config, STOP), (err) => {
     assert.ok(err instanceof RealtimeApiError);
-    assert.match(err.userMessage.en, /Next try in 1 min/);
-    assert.match(err.userMessage.fr, /Prochain essai dans 1 min/);
+    assert.match(err.userMessage.en, /did not answer well lately\. The integration tries again/);
+    assert.match(err.userMessage.fr, /ces derniers temps\. L’intégration réessaie seule\.$/);
+    assert.doesNotMatch(err.userMessage.en + err.userMessage.fr, /\d/);
     return true;
   });
   assert.equal(calls.length, 1);

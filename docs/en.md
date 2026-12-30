@@ -54,8 +54,12 @@ are grey: "~12 min" means "scheduled in 12 minutes".
 - **The next 30 minutes only**: the source looks no further. "No departure in
   the next 30 min" does not mean that the service is over.
 - **A scheduled time (~)**: the vehicle has not started, does not report, or
-  the source gives a delay that cannot be believed (over an hour). The time is
+  the source gives a delay that cannot be believed (over two hours). The time is
   then the one of the timetable.
+- **A "~" can hide a long delay**: the source keeps the scheduled time of a late
+  run until it has an estimate. On a day of heavy delays, "~0 min" became
+  "43 min" that way: the real time only came late. Do not count on a "~"
+  without a margin, and see **Scenes** below.
 - **Buses and trams that end their run at the stop** are left out: you cannot
   board them.
 - **Directions shown in the Discover tab**: Transitous, a free community
@@ -67,14 +71,15 @@ When a server is overloaded (HTTP 429, 5xx), no longer publishes the data (HTTP
 2, 4… up to 6 hours, or longer if the server asks for it (`Retry-After`, capped
 at 6 hours). This pause survives a restart of the integration. One failed read
 changes nothing on the devices; after 3 failed reads in a row (or 5 minutes),
-they show 999, an empty line and the reason in the summary, and so does the
-status line of the integration, until the next good read. A board the source has
-not updated for more than 10 minutes is treated the same way.
+they show 999, an empty line and the reason in the summary, which the status
+line of the integration gives too, until the next good read. If the reason
+changes, so does the text. A board the source has not updated for more than 10
+minutes is treated the same way.
 
 **A stop not served today** (a line that only runs on school days, for example)
 keeps its last board, hours old. The integration cannot tell it from a source
-that has stopped: it says "Nothing announced… the stop is not served right now,
-or the source has stopped", and 999.
+that has stopped: it says "Nothing announced…", with the date of the last board,
+"the stop is not served right now, or the source has stopped", and 999.
 
 ## The messages of the network
 
@@ -82,7 +87,8 @@ The **Gdańsk – Traffic messages** device says whether the traffic control roo
 has a message in force for the **trams**, and for the **buses and other lines**:
 
 - **status**: "No message", "Message", or "Unknown" when the source does not
-  answer;
+  answer, or when a message has an unexpected form (a date or a line that cannot
+  be read): its text is then shown all the same;
 - **message**: the text, empty without any message. It starts with the lines it
   is about, and it is **written in Polish**.
 
@@ -131,13 +137,29 @@ Lines are named by their number, as signed: `8`, `111`, `N1`, `M32`.
 - **Next departure route**…: the line ("8", "111").
 - **Next departures**: a summary, e.g. `8 3 min · 9 ~11 min`.
 
+On the device, only the summary carries the **~**: the minutes alone do not say
+whether the time is tracked or only scheduled.
+
 ## Scenes
 
 **Trigger – Departure approaching**: a departure gets under 1, 2, 3, 5, 10 or
 15 minutes. Example: "when the 8 is 5 minutes away, turn the hall light on".
 
+- **Departures that count**: "Tracked live only", the initial setting, starts
+  the scene for a tracked vehicle only. "Also scheduled, not tracked" counts the
+  times marked **~** too: the scene may then start for a bus that comes 45
+  minutes later, or more. A run already seen live only counts by its tracked
+  time.
+- A run starts the scene once for a given number of minutes, even when its time
+  swings, or when it is first scheduled, then tracked (a restart of the
+  integration forgets it).
+- The scene gets the stop, the line, the minutes, **Tracked live** (yes/no) and
+  **Tracked or scheduled** (in words).
+
 **Action – Read the next departures**: e.g. a message every morning "Your 8
-comes in {{minutes}} minutes".
+comes in {{minutes}} minutes ({{timing}})". It gives the first departure even
+when it is only scheduled: **Tracked live** and **Tracked or scheduled** say so,
+**Following one tracked live** says it for the one after.
 
 **Trigger – Traffic message**: a new message is published for the trams or the
 buses, or there is none left. Example: "when a new message is published for the
@@ -147,17 +169,18 @@ trams, send it to me".
 
 ## Troubleshooting
 
-| Message or symptom                                | What to do                                                                                             |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| "set the address of your house"                   | _Settings → Houses_: place the house on the map, then save the configuration of the integration again. |
-| "Gladys did not share the location of your house" | Reinstall the integration and accept the location access, or type stop codes.                          |
-| Nothing in the Discover tab                       | Read the message of the configuration page: it says what is missing.                                   |
-| "Stop … is not in the stop list"                  | Check the code with **Find a stop**. A brand new stop comes with the next version of the integration.  |
-| "Nothing announced at stop …"                     | The stop has no run today, or the source has stopped: compare with another stop.                       |
-| "have no departure board for stop …"              | The source does not know this stop: choose the pole next to it.                                        |
-| "did not answer well lately. Next try in …"       | Nothing to do: the integration tries again by itself at that time; the devices show 999.               |
-| A stop stays at 999                               | No departure in the next 30 minutes, or a line filter matching no line of the stop.                    |
-| Every departure carries a ~                       | The vehicles of this stop do not report yet: the times are the ones of the timetable.                  |
+| Message or symptom                                | What to do                                                                                                                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| "set the address of your house"                   | _Settings → Houses_: place the house on the map, then save the configuration of the integration again.                             |
+| "Gladys did not share the location of your house" | Reinstall the integration and accept the location access, or type stop codes.                                                      |
+| Nothing in the Discover tab                       | Read the message of the configuration page: it says what is missing.                                                               |
+| "Stop … is not in the stop list"                  | Check the code with **Find a stop**. A brand new stop comes with the next version of the integration.                              |
+| "Nothing announced at stop …"                     | The stop has no run today, or the source has stopped: compare with another stop.                                                   |
+| "have no departure board for stop …"              | The source does not know this stop: choose the pole next to it.                                                                    |
+| "did not answer well lately"                      | Nothing to do: the integration tries again by itself, less and less often (up to 6 hours between two tries); the devices show 999. |
+| A stop stays at 999                               | No departure in the next 30 minutes, or a line filter matching no line of the stop.                                                |
+| Every departure carries a ~                       | The vehicles of this stop do not report yet: the times are the ones of the timetable, which show no delay.                         |
+| The "Departure approaching" scene does not start  | The vehicle was not tracked live (**~**): see **Departures that count**.                                                           |
 
 ## Privacy, data and licences
 

@@ -12,11 +12,21 @@
 // old, empty or broken one is a failed read.
 //
 // The document was empty on 2026-12-30: the fields come from its published
-// description, and every one of them is read as possibly missing.
+// description, and every one of them is read as possibly missing. A message in
+// a form nobody expected (a date or a line that cannot be read, no text) may
+// or may not be about the trams, or in force: the lines it may be about are
+// "unknown", with its text, never "no message".
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
-import { noteDates, productionDate, readJson, RealtimeApiError, unreadable } from './openData.js';
+import {
+  dateTime,
+  noteDates,
+  productionDate,
+  readJson,
+  RealtimeApiError,
+  unreadable,
+} from './openData.js';
 import { modeOfLine } from './stops.js';
 import { NETWORK, TIME_ZONE } from '../network.js';
 
@@ -100,6 +110,30 @@ const LOCAL_TIME = new Intl.DateTimeFormat('sv-SE', {
   timeStyle: 'medium',
 });
 
+// "0000-00-00", "0001-01-01" and "1970-01-01" are how software writes "none".
+const FIRST_YEAR = '2000';
+
+/**
+ * A date of a message, or null when it cannot be read: `wall`, what the clocks
+ * of Gdańsk show then (a day alone stays a day), and `at` (ms) when it carries
+ * a zone.
+ * @param {unknown} value
+ * @returns {{ wall: string, at?: number } | null}
+ */
+function readDate(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (text < FIRST_YEAR) return null;
+  // The 13th month, or the 30th of February, is no date.
+  const day = text.slice(0, 10);
+  const midnight = Date.parse(`${day}T00:00:00Z`);
+  if (!Number.isFinite(midnight) || !new Date(midnight).toISOString().startsWith(day)) return null;
+  const local = /^.{10}(?:[T ]((?:[01]\d|2[0-4]):[0-5]\d(?::[0-5]\d)?)(?:\.\d+)?)?$/.exec(text);
+  if (local) return { wall: local[1] ? `${day} ${local[1]}` : day };
+  if (!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:?\d\d)$/.test(text)) return null;
+  const at = Date.parse(text);
+  return Number.isFinite(at) ? { wall: LOCAL_TIME.format(at), at } : null;
+}
+
 /**
  * Where now stands against a date of a message: before it (-1), at or after it
  * (1), or 0 when the date cannot be read. A date without a zone is in the time
@@ -108,42 +142,63 @@ const LOCAL_TIME = new Intl.DateTimeFormat('sv-SE', {
  * @param {number} now ms
  */
 export function compareNow(value, now) {
-  const text = typeof value === 'string' ? value.trim() : '';
-  const local = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?)(?:\.\d+)?)?$/.exec(text);
-  if (local) {
-    const wanted = local[2] ? `${local[1]} ${local[2]}` : local[1];
-    const current = LOCAL_TIME.format(now).slice(0, wanted.length);
-    return current < wanted ? -1 : current === wanted ? 0 : 1;
-  }
-  if (!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:?\d\d)$/.test(text)) return 0;
-  const at = Date.parse(text);
-  return Number.isFinite(at) ? Math.sign(now - at) : 0;
+  const date = readDate(value);
+  if (!date) return 0;
+  if (date.at !== undefined) return Math.sign(now - date.at);
+  const current = LOCAL_TIME.format(now).slice(0, date.wall.length);
+  return current < date.wall ? -1 : current === date.wall ? 0 : 1;
 }
 
+const isMissing = (value) =>
+  value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+
 /**
- * Whether a message is in force. A date that is missing or cannot be read
- * never hides one.
+ * Whether the dates of a message can be trusted: each one missing (no limit)
+ * or readable, and its end not before its start.
  */
+function hasClearPeriod({ publishFrom, publishTo }) {
+  const [from, to] = [readDate(publishFrom), readDate(publishTo)];
+  if ((!from && !isMissing(publishFrom)) || (!to && !isMissing(publishTo))) return false;
+  if (!from || !to) return true;
+  const length = Math.min(from.wall.length, to.wall.length);
+  return from.wall.slice(0, length) <= to.wall.slice(0, length);
+}
+
+/** Whether a message is in force. A date that is missing never hides one. */
 export function isInForce(entry, now) {
   return compareNow(entry.publishFrom, now) >= 0 && compareNow(entry.publishTo, now) <= 0;
 }
 
-/** The line numbers of a message, given as a list or as "8, 12". */
-function lineNumbers(value) {
-  return (Array.isArray(value) ? value : [value])
-    .filter((line) => typeof line === 'string' || Number.isFinite(line))
-    .flatMap((line) => String(line).split(/[,;]/))
+/** The longest list of lines shown in front of a message. */
+const MAX_LINES = 100;
+
+/**
+ * The lines of a message, given as a list or as "8, 12".
+ * @param {unknown} value
+ * @returns {{ named: string, modes: Set<string>, clear: boolean }} `clear`:
+ *   every line named was recognised, or none is named
+ */
+function readLines(value) {
+  const items = (Array.isArray(value) ? value : [value]).filter((item) => !isMissing(item));
+  const readable = items.filter((item) => typeof item === 'string' || Number.isFinite(item));
+  const numbers = readable
+    .flatMap((item) => flattenText(String(item)).split(/[,;]/))
     .map((line) => line.trim())
-    .filter((line) => line !== '' && line.length <= 16);
+    .filter(Boolean);
+  const modes = numbers.map(modeOfLine);
+  return {
+    named: numbers.join(', ').slice(0, MAX_LINES),
+    modes: new Set(modes.filter(Boolean)),
+    clear: readable.length === items.length && !modes.includes(null),
+  };
 }
 
-/** "8, 12: title. summary" — the text of one message, never empty. */
-function messageText(entry, numbers) {
+/** "title – summary": the text of one message, empty when it has none. */
+function messageText(entry) {
   const title = flattenText(entry.title);
   const detail = flattenText(entry.summary) || flattenText(entry.content);
   const parts = detail && detail !== title ? [title, detail] : [title];
-  const text = parts.filter(Boolean).join(' – ') || flattenText(entry.url) || '(…)';
-  return numbers.length > 0 ? `${numbers.join(', ')}: ${text}` : text;
+  return parts.filter(Boolean).join(' – ') || flattenText(entry.url);
 }
 
 /**
@@ -163,8 +218,9 @@ export function parseMessages(payload, now) {
   if (now - producedAt > DEAD_MESSAGES_SECONDS * 1000) {
     throw new RealtimeApiError(`${what} are ${minutes} minutes old`, {
       userMessage: {
-        en: `The traffic messages have not been updated for ${minutes} min: unknown.`,
-        fr: `Les messages du réseau ne sont plus mis à jour depuis ${minutes} min : état inconnu.`,
+        // The date of the document, not its age: the text stays on the device.
+        en: `The traffic messages have not been updated since ${dateTime(producedAt).en} (Gdańsk time): unknown.`,
+        fr: `Les messages du réseau ne sont plus mis à jour depuis le ${dateTime(producedAt).fr} (heure de Gdańsk) : état inconnu.`,
       },
     });
   }
@@ -176,23 +232,36 @@ export function parseMessages(payload, now) {
     throw unreadable(what, 'messages announced but not readable');
   }
 
+  // A message announced but not read may be about anything.
+  const unread = entries.length < results.length || payload.count > results.length;
+
   const messages = new Map(LINES.map(({ id }) => [id, []]));
+  /** The lines a message is about without a doubt. */
+  const certain = new Set();
   for (const entry of entries) {
-    if (!isInForce(entry, now)) continue;
-    const numbers = lineNumbers(entry.lineNumbers);
-    const text = messageText(entry, numbers);
-    const modes = new Set(numbers.length > 0 ? numbers.map(modeOfLine) : messages.keys());
-    for (const mode of modes) {
+    const clearPeriod = hasClearPeriod(entry);
+    if (clearPeriod && !isInForce(entry, now)) continue;
+    const { named, modes, clear } = readLines(entry.lineNumbers);
+    const written = messageText(entry);
+    const text = `${named ? `${named}: ` : ''}${written || '(…)'}`;
+    const concerned = clear && modes.size > 0 ? modes : messages.keys();
+    for (const mode of concerned) {
       if (!messages.get(mode).includes(text)) messages.get(mode).push(text);
+      const about = modes.has(mode) || (clear && modes.size === 0);
+      if (about && clearPeriod && written) certain.add(mode);
     }
   }
+  const statusOf = (id) => {
+    if (certain.has(id)) return MESSAGE_STATUS.MESSAGE;
+    return messages.get(id).length > 0 || unread ? MESSAGE_STATUS.UNKNOWN : MESSAGE_STATUS.CLEAR;
+  };
   return {
     producedAt,
     lines: LINES.map((line) => {
       const own = messages.get(line.id);
       return {
         ...line,
-        status: own.length > 0 ? MESSAGE_STATUS.MESSAGE : MESSAGE_STATUS.CLEAR,
+        status: statusOf(line.id),
         message: boundMessage(own.join(' · ')),
         messages: own,
       };

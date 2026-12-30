@@ -26,13 +26,13 @@ User documentation: [français](docs/fr.md) · [English](docs/en.md).
 
 ## What you get in Gladys
 
-| Kind                  | Content                                                                            |
-| --------------------- | ---------------------------------------------------------------------------------- |
-| Devices               | one per stop (minutes to wait, line, summary), one for the messages of the network |
-| Dashboard widgets     | departures board, traffic messages                                                 |
-| Scene triggers        | departure approaching (1–15 min), new traffic message or none left                 |
-| Scene actions         | read the next departures of a stop, read the traffic messages                      |
-| Configuration buttons | find a stop by name                                                                |
+| Kind                  | Content                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| Devices               | one per stop (minutes to wait, line, summary), one for the messages of the network          |
+| Dashboard widgets     | departures board, traffic messages                                                          |
+| Scene triggers        | departure approaching (1–15 min, tracked live by default), new traffic message or none left |
+| Scene actions         | read the next departures of a stop, read the traffic messages                               |
+| Configuration buttons | find a stop by name                                                                         |
 
 Requires Gladys **5.3.0** or later.
 
@@ -44,24 +44,33 @@ Requires Gladys **5.3.0** or later.
   by the devices of one stop.
 - **The next 30 minutes only**: the boards look no further. "No departure"
   means none in the next 30 minutes, and every text says so.
-- **What is not believed**: a delay over an hour or a prediction nobody
-  refreshed for 10 minutes is shown at its scheduled time ("~"). A vehicle that
-  ends its run at the stop is left out: nobody boards it.
+- **What is not believed**: a delay over two hours or a prediction nobody
+  refreshed for 10 minutes is shown at its scheduled time ("~"), and not at all
+  once that time is past. A vehicle that ends its run at the stop is left out:
+  nobody boards it.
 - **Traffic messages** (`src/api/messages.js`): one JSON document for the
   network, read every 5 minutes by default. It names lines, not a severity: the
-  integration says "a message is in force", never "disrupted".
+  integration says "a message is in force", never "disrupted". A message in an
+  unexpected form reads "unknown", with its text, never "no message".
 - **The stop table** (`gtfs/stops.json`, `gtfs/routes.json`) is generated from
   the static GTFS by `npm run update-stops` and ships with the image. It
   answers the stop search and the "near my home" suggestions without any
   request.
 - **Directions of the suggested stops**: [Transitous](https://transitous.org/sources/).
-- **Never a false "no departure"**: an error, an empty answer, a web page or a
-  board not updated for 10 minutes is a failed read, said as such. A stop
+- **A "~" can hide a long delay**: the source keeps a late run at its scheduled
+  time until it has an estimate (42 to 44 minutes ahead on 2026-12-30). So the
+  scene trigger only counts the vehicles tracked live, unless the scene asks
+  for the scheduled ones too, and the scenes are told which one it is.
+- **A failed read is never "no departure"**: an error, an empty answer, a web
+  page or a board not updated for 10 minutes is said as such. What an
+  empty board can still hide is a run with a delay over two hours, or whose
+  prediction is no longer refreshed. A stop
   without any run today keeps its last board, hours old: it reads "unknown".
 - **Politeness**: a User-Agent naming the integration, bounded bodies, and a
   pause after a 429, a 5xx, a 404/410 or no answer (1 minute doubling up to 6
   hours, `Retry-After` kept), saved in `/data/pauses.json`. The failure of one
-  stop pauses that stop only; a 429 pauses them all.
+  stop pauses that stop only; a 429 pauses them all. A refused board is not
+  asked again for about a minute, however many dashboards show it.
 
 ## Development
 

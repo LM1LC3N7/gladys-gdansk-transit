@@ -57,8 +57,12 @@ minutes ».
 - **Les 30 prochaines minutes seulement** : la source ne regarde pas plus loin.
   « Aucun passage dans les 30 min » ne veut pas dire que le service est fini.
 - **Un horaire théorique (~)** : le véhicule n’est pas parti, ne transmet pas sa
-  position, ou la source donne un retard impossible à croire (plus d’une
-  heure). L’heure est alors celle des horaires.
+  position, ou la source donne un retard impossible à croire (plus de deux
+  heures). L’heure est alors celle des horaires.
+- **Un « ~ » peut cacher un grand retard** : la source garde l’heure prévue d’une
+  course en retard tant qu’elle n’a pas d’estimation. Un jour de forts retards,
+  « ~0 min » est ainsi devenu « 43 min » : l’heure réelle n’est arrivée que
+  tard. Ne partez pas pour un « ~ » sans marge, et voyez **Scènes** plus bas.
 - **Les bus et tramways qui terminent leur course à l’arrêt** ne sont pas
   affichés : on ne peut pas y monter.
 - **Directions affichées dans l’onglet Découverte** : Transitous, un service
@@ -72,14 +76,14 @@ plafonné à 6 heures). Cette pause survit à un redémarrage de l’intégratio
 lecture en échec ne change rien sur les appareils ; après 3 lectures en échec
 d’affilée (ou 5 minutes), ils affichent 999, une ligne vide et la raison dans le
 résumé, et la ligne d’état de l’intégration la dit aussi, jusqu’à la prochaine
-bonne lecture. Un tableau que la source n’a pas mis à jour depuis plus de 10
-minutes est traité de la même façon.
+bonne lecture. Si la raison change, le texte change aussi. Un tableau que la
+source n’a pas mis à jour depuis plus de 10 minutes est traité de la même façon.
 
 **Un arrêt non desservi aujourd’hui** (une ligne qui ne roule que les jours
 d’école, par exemple) garde son dernier tableau, vieux de plusieurs heures.
 L’intégration ne peut pas le distinguer d’une source arrêtée : elle affiche
-« Rien d’annoncé… l’arrêt n’est pas desservi en ce moment, ou la source est
-arrêtée », et 999.
+« Rien d’annoncé… », avec la date du dernier tableau, « l’arrêt n’est pas
+desservi en ce moment, ou la source est arrêtée », et 999.
 
 ## Les messages du réseau
 
@@ -87,7 +91,8 @@ L’appareil **Gdańsk – Messages du réseau** dit si la régulation du trafic
 message en vigueur pour les **tramways**, et pour les **bus et autres lignes** :
 
 - **état** : « Aucun message », « Message », ou « Inconnu » quand la source ne
-  répond pas ;
+  répond pas, ou quand un message a une forme inattendue (une date ou une ligne
+  illisible) : son texte est alors affiché quand même ;
 - **message** : le texte, vide sans message. Il commence par les lignes
   concernées, et il est **écrit en polonais**.
 
@@ -138,13 +143,29 @@ Les lignes sont nommées par leur numéro, comme sur les panneaux : `8`, `111`,
 - **Ligne du prochain passage**… : la ligne (« 8 », « 111 »).
 - **Prochains passages** : un résumé, ex. `8 3 min · 9 ~11 min`.
 
+Sur l’appareil, seul le résumé porte le **~** : les minutes seules ne disent pas
+si l’heure est suivie ou seulement prévue.
+
 ## Scènes
 
 **Déclencheur – Passage imminent** : un passage descend sous 1, 2, 3, 5, 10 ou
 15 minutes. Exemple : « quand le 8 est à 5 minutes, allumer l’entrée ».
 
+- **Passages pris en compte** : « Suivis en direct seulement », le réglage de
+  départ, ne lance la scène que pour un véhicule suivi. « Aussi les passages
+  prévus, non suivis » compte aussi les heures marquées **~** : la scène peut
+  alors partir pour un bus qui passera 45 minutes plus tard, ou davantage.
+  Une course déjà vue en direct ne compte plus que par son heure suivie.
+- Une course ne lance qu’une fois la scène pour un même nombre de minutes, même
+  si son heure oscille, ou si elle est d’abord prévue puis suivie (un redémarrage
+  de l’intégration l’oublie).
+- La scène reçoit l’arrêt, la ligne, les minutes, **Suivi en direct** (oui/non)
+  et **Suivi ou prévu** (en toutes lettres).
+
 **Action – Lire les prochains passages** : ex. un message chaque matin « Votre
-8 passe dans {{minutes}} minutes ».
+8 passe dans {{minutes}} minutes ({{timing}}) ». Elle donne aussi le premier
+passage quand il est seulement prévu : **Suivi en direct** et **Suivi ou prévu**
+le disent, **Suivant suivi en direct** le dit pour le suivant.
 
 **Déclencheur – Message du réseau** : un nouveau message est publié pour les
 tramways ou les bus, ou il n’y en a plus. Exemple : « quand un nouveau message
@@ -154,17 +175,18 @@ est publié pour les tramways, me l’envoyer ».
 
 ## Dépannage
 
-| Message ou symptôme                                           | Que faire                                                                                                              |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| « indiquez l’adresse de votre maison »                        | _Paramètres → Maisons_ : placez la maison sur la carte, puis enregistrez de nouveau la configuration de l’intégration. |
-| « Gladys n’a pas partagé la position de votre maison »        | Réinstallez l’intégration en acceptant l’accès à la position, ou tapez des codes d’arrêt.                              |
-| Rien dans l’onglet Découverte                                 | Lisez le message de la page de configuration : il dit ce qui manque.                                                   |
-| « L’arrêt … n’est pas dans la liste des arrêts »              | Vérifiez le code avec **Chercher un arrêt**. Un tout nouvel arrêt arrive avec la version suivante de l’intégration.    |
-| « Rien d’annoncé à l’arrêt … »                                | L’arrêt n’a aucune course aujourd’hui, ou la source est arrêtée : comparez avec un autre arrêt.                        |
-| « n’ont pas de tableau des passages pour l’arrêt … »          | La source ne connaît pas cet arrêt : choisissez le poteau voisin.                                                      |
-| « ont mal répondu ces derniers temps. Prochain essai dans … » | Rien à faire : l’intégration réessaie seule, à l’heure indiquée ; les appareils affichent 999.                         |
-| Un arrêt reste à 999                                          | Aucun passage dans les 30 prochaines minutes, ou un filtre de lignes qui ne correspond à aucune ligne de l’arrêt.      |
-| Tous les passages portent un ~                                | Les véhicules de cet arrêt ne transmettent pas encore leur position : les heures sont celles des horaires.             |
+| Message ou symptôme                                    | Que faire                                                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| « indiquez l’adresse de votre maison »                 | _Paramètres → Maisons_ : placez la maison sur la carte, puis enregistrez de nouveau la configuration de l’intégration.                     |
+| « Gladys n’a pas partagé la position de votre maison » | Réinstallez l’intégration en acceptant l’accès à la position, ou tapez des codes d’arrêt.                                                  |
+| Rien dans l’onglet Découverte                          | Lisez le message de la page de configuration : il dit ce qui manque.                                                                       |
+| « L’arrêt … n’est pas dans la liste des arrêts »       | Vérifiez le code avec **Chercher un arrêt**. Un tout nouvel arrêt arrive avec la version suivante de l’intégration.                        |
+| « Rien d’annoncé à l’arrêt … »                         | L’arrêt n’a aucune course aujourd’hui, ou la source est arrêtée : comparez avec un autre arrêt.                                            |
+| « n’ont pas de tableau des passages pour l’arrêt … »   | La source ne connaît pas cet arrêt : choisissez le poteau voisin.                                                                          |
+| « ont mal répondu ces derniers temps »                 | Rien à faire : l’intégration réessaie seule, de moins en moins souvent (jusqu’à 6 heures entre deux essais) ; les appareils affichent 999. |
+| Un arrêt reste à 999                                   | Aucun passage dans les 30 prochaines minutes, ou un filtre de lignes qui ne correspond à aucune ligne de l’arrêt.                          |
+| Tous les passages portent un ~                         | Les véhicules de cet arrêt ne transmettent pas encore leur position : les heures sont celles des horaires, un retard ne s’y voit pas.      |
+| La scène « Passage imminent » ne part pas              | Le véhicule n’était pas suivi en direct (**~**) : voyez **Passages pris en compte**.                                                       |
 
 ## Vie privée, données et licences
 

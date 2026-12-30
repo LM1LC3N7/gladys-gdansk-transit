@@ -8,9 +8,10 @@
 // on screen as if they were current. So a device whose reads
 // failed OUTAGE_AFTER_FAILURES times in a row, or for OUTAGE_AFTER_MS since
 // the first failure, is "in outage": its blueprint publishes its "unknown"
-// states once (`outageStates`), and the status line of the integration says
-// so (`setOutageListener`, read by src/status.js). The next good read lifts
-// it and publishes the real values again.
+// states (`outageStates`), again only when the cause changes, and the status
+// line of the integration says so (`setOutageListener`, read by
+// src/status.js). The next good read lifts it and publishes the real values
+// again.
 //
 // Times are read on the monotonic clock: a wall clock jump neither declares
 // nor hides an outage.
@@ -31,8 +32,8 @@ const failing = new Map();
 let listener = null;
 
 /**
- * Called when a device enters or leaves an outage (the entry point reports
- * the connection status again). Errors of the listener are its own.
+ * Called when a device enters or leaves an outage, or when its cause changes
+ * (the entry point reports the connection status again). Errors of the listener are its own.
  * @param {(() => unknown) | null} fn
  */
 export function setOutageListener(fn) {
@@ -55,14 +56,18 @@ function notify() {
  * @param {{ userMessage?: { en: string, fr: string } }} [err]
  * @param {number} [now] monotonic clock, for tests
  * @returns {{ entered: boolean, inOutage: boolean }} `entered`: this failure
- *   started the outage (publish the unknown states, once)
+ *   started the outage
  */
 export function recordReadFailure(key, err, now = performance.now()) {
   const entry = failing.get(key) ?? { failures: 0, since: now, inOutage: false };
   entry.failures += 1;
+  const before = entry.userMessage?.en;
   if (err?.userMessage) entry.userMessage = err.userMessage;
   failing.set(key, entry);
-  if (entry.inOutage) return { entered: false, inOutage: true };
+  if (entry.inOutage) {
+    if (entry.userMessage?.en !== before) notify();
+    return { entered: false, inOutage: true };
+  }
   if (entry.failures >= OUTAGE_AFTER_FAILURES || now - entry.since >= OUTAGE_AFTER_MS) {
     entry.inOutage = true;
     notify();

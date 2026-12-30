@@ -76,6 +76,7 @@ test('a board: soonest first, the delay counted, the timetable marked', async ()
       delaySeconds: 90,
       realtime: true,
       minutes: 6,
+      gone: false,
     },
     {
       route: '9',
@@ -85,6 +86,7 @@ test('a board: soonest first, the delay counted, the timetable marked', async ()
       delaySeconds: undefined,
       realtime: false,
       minutes: 9,
+      gone: false,
     },
   ]);
   assert.equal(calls[0].url, 'https://ckan2.multimediagdansk.pl/departures?stopId=2101');
@@ -107,7 +109,9 @@ test('the route filter; a line without its short name is named by the line table
 test('a vehicle just gone stays 30 s, at 0 min, then leaves the board', async () => {
   stubFetch({ [BOARD]: board(NOW, [{ minutes: 0.5 }]) });
   assert.equal((await read()).length, 1);
-  assert.equal((await read(STOP, { mono: 50_000 }))[0].minutes, 0);
+  const gone = async (mono) => (await read(STOP, { mono })).map((run) => [run.minutes, run.gone]);
+  assert.deepEqual(await gone(30_000), [[0, false]]);
+  assert.deepEqual(await gone(50_000), [[0, true]]);
   assert.equal((await read(STOP, { mono: 53_999 })).length, 1);
   clearRealtimeCache();
   stubFetch({ [BOARD]: board(NOW, [{ minutes: -31 / 60 }, { minutes: -30 / 60, trip: 7 }]) });
@@ -124,12 +128,19 @@ test('a delay nobody can believe shows the scheduled time, or nothing once it is
     const [run] = runs([{ minutes, delay }]);
     return [run.realtime, Math.round((run.time - NOW / 1000) / 60)];
   };
-  assert.deepEqual(at(MAX_DELAY_SECONDS), [true, 65]);
+  assert.deepEqual(at(MAX_DELAY_SECONDS), [true, 125]);
   assert.deepEqual(at(MAX_DELAY_SECONDS + 1), [false, 5]);
   assert.deepEqual(at(MIN_DELAY_SECONDS, 20), [true, 5]);
   assert.deepEqual(at(MIN_DELAY_SECONDS - 1, 20), [false, 20]);
   // Four hours late: seen on the real source. Its scheduled time is long past.
   assert.deepEqual(at(14_400, -200), [false, -200]);
+});
+
+test('a real bus over an hour late stays on the board', async () => {
+  // 3 593 s seen on the real source on 2026-12-30, where one can board.
+  stubFetch({ [BOARD]: board(NOW, [{ minutes: -55, delay: 3_900 }]) });
+  const [bus] = await read();
+  assert.deepEqual([bus.minutes, bus.realtime, bus.delaySeconds], [10, true, 3_900]);
 });
 
 test('a prediction nobody refreshes is not real time', () => {
@@ -170,6 +181,15 @@ test('a vehicle listed under two runs is one departure, two vehicles are two', (
     ]).length,
     1,
   );
+  // One identity whatever the order, and the tracked one shown: the scenes
+  // follow a departure from one read to the next.
+  const pair = [
+    { ...twice, duty: '111-3', trip: 7, delay: null },
+    { ...twice, duty: '111-3', trip: 9, delay: 60 },
+  ];
+  const [one] = runs(pair);
+  assert.deepEqual([one.realtime, one.tripId], [true, `7_${NOW / 1000 + 300}`]);
+  assert.deepEqual(runs(pair.toReversed()), [one]);
   assert.equal(runs([twice, twice]).length, 2);
   // Nothing says which vehicle: both are shown.
   assert.equal(
@@ -195,6 +215,7 @@ test('a board that is not one is an error, never "no departure"', async () => {
     { lastUpdate: iso(NOW), departures: [{ ...entry(NOW, { minutes: 5 }), theoreticalTime: '' }] },
   ];
   for (const body of bad) {
+    clearRealtimeCache();
     stubFetch({ [BOARD]: { status: 200, body } });
     await assert.rejects(read(), refusal(/unreadable/), JSON.stringify(body));
   }
@@ -215,11 +236,17 @@ test('a board nobody updates: unknown, with or without departures', () => {
   const at = (age, departures = []) => runs(departures, { age });
   assert.deepEqual(at(DEAD_BOARD_SECONDS), []);
   // Empty for hours: a stop without any run today, or a source stopped.
-  assert.throws(() => at(DEAD_BOARD_SECONDS + 1), refusal(/Nothing announced .* for 10 min/));
-  assert.throws(() => at(13 * 3600), refusal(/for 13 h: the stop is not served right now/));
+  assert.throws(
+    () => at(DEAD_BOARD_SECONDS + 1),
+    refusal(/Nothing announced .* since 30 Dec 2026, 15:49 \(Gdańsk time\)/),
+  );
+  assert.throws(
+    () => at(13 * 3600),
+    refusal(/since 30 Dec 2026, 03:00 .*: the stop is not served right now/),
+  );
   assert.throws(
     () => at(DEAD_BOARD_SECONDS + 1, [{ minutes: 5 }]),
-    refusal(/has not been updated for 10 min/),
+    refusal(/has not been updated since 30 Dec 2026, 15:49/),
   );
   assert.deepEqual(at(-FUTURE_SECONDS), []);
   assert.throws(() => at(-FUTURE_SECONDS - 1), refusal(/dated in the future/));
@@ -239,7 +266,10 @@ test('the clock of the server decides, not the one of the home', async () => {
   // Without that header, ours.
   clearRealtimeCache();
   stubFetch({ [BOARD]: board(NOW, [{ minutes: 5.5 }]) });
-  await assert.rejects(read(STOP, { now: NOW + 2 * 3600_000 }), refusal(/updated for 2 h/));
+  await assert.rejects(
+    read(STOP, { now: NOW + 2 * 3600_000 }),
+    refusal(/updated since 30 Dec 2026, 15:59/),
+  );
 });
 
 test('two devices on one stop share a read, and its countdown keeps running', async () => {
@@ -280,19 +310,48 @@ test('a board lasts a little less than the interval, and never over a minute', a
   assert.equal(calls.length, 2);
 });
 
-test('a failed read is not remembered, and a refusal says what happened', async () => {
+test('a refusal says what happened', async () => {
+  const next = () => {
+    clearRealtimeCache();
+    return read();
+  };
   stubFetch({ [BOARD]: { status: 403, body: 'x'.repeat(100_000) } });
-  await assert.rejects(read(), refusal(/HTTP 403/));
+  await assert.rejects(next(), refusal(/HTTP 403/));
   stubFetch({ [BOARD]: { status: 429, body: '' } });
-  await assert.rejects(read(), refusal(/limit the requests/));
+  await assert.rejects(next(), refusal(/limit the requests/));
   stubFetch({ [BOARD]: { status: 404, body: '' } });
-  await assert.rejects(read(), refusal(/no longer publish/));
-  await assert.rejects(read(), refusal(/no longer publish.*Next try in 1 min/));
+  await assert.rejects(next(), refusal(/no longer publish/));
+  await assert.rejects(next(), refusal(/no longer publish.* tries again by itself\.$/));
   stubFetch({});
-  await assert.rejects(read(), refusal(/do not answer right now/));
-  await assert.rejects(read(), refusal(/did not answer well lately.*Next try in 1 min/));
+  await assert.rejects(next(), refusal(/do not answer right now/));
+  await assert.rejects(next(), refusal(/did not answer well lately.* tries again by itself\.$/));
   stubFetch({ [BOARD]: board(NOW, [{ minutes: 5 }]) });
-  assert.equal((await read()).length, 1);
+  assert.equal((await next()).length, 1);
+});
+
+test('a failure stands as long as a board would, for its stop only', async () => {
+  const lasts = boardMaxAgeMs(config);
+  for (const body of ['<html>maintenance</html>', board(NOW, [], { age: 13 * 3600 })]) {
+    clearRealtimeCache();
+    const calls = stubFetch({
+      [`${BOARD}2101`]: { status: 200, body },
+      [`${BOARD}2102`]: board(NOW, []),
+    });
+    await assert.rejects(read(STOP, { mono: 0 }), RealtimeApiError);
+    await assert.rejects(read(STOP, { mono: lasts - 1 }), RealtimeApiError);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(await read({ id: '2102', routes: [] }), []);
+    await assert.rejects(read(STOP, { mono: lasts }), RealtimeApiError);
+    assert.equal(calls.length, 3);
+  }
+  // A configuration change drops the failure of a read still on its way.
+  clearRealtimeCache();
+  const calls = stubFetch({ [BOARD]: 'x' });
+  const pending = read();
+  clearRealtimeCache();
+  await assert.rejects(pending);
+  await assert.rejects(read());
+  assert.equal(calls.length, 2);
 });
 
 test('a stop that fails pauses alone; a 429 pauses them all', async () => {
@@ -308,7 +367,7 @@ test('a stop that fails pauses alone; a 429 pauses them all', async () => {
   clearRealtimeCache();
   const calls = stubFetch({ [BOARD]: { status: 429, body: '' } });
   await assert.rejects(read());
-  await assert.rejects(read(other), refusal(/Next try/));
+  await assert.rejects(read(other), refusal(/tries again by itself/));
   assert.equal(calls.length, 1);
 });
 

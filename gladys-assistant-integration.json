@@ -253,8 +253,8 @@
         "fr": "Passage imminent"
       },
       "description": {
-        "en": "A departure of a watched stop is now less than the chosen number of minutes away.",
-        "fr": "Un passage d'un arrêt surveillé a lieu désormais dans moins du nombre de minutes choisi."
+        "en": "A departure of a watched stop is now less than the chosen number of minutes away. By default, only vehicles tracked live count.",
+        "fr": "Un passage d’un arrêt surveillé a lieu désormais dans moins du nombre de minutes choisi. Par défaut, seuls les véhicules suivis en direct comptent."
       },
       "fields": [
         {
@@ -331,6 +331,36 @@
             "en": "8",
             "fr": "8"
           }
+        },
+        {
+          "key": "tracking",
+          "type": "select",
+          "label": {
+            "en": "Departures that count",
+            "fr": "Passages pris en compte"
+          },
+          "description": {
+            "en": "A scheduled time (“~”) can hide a long delay: the bus may come 45 minutes later, or more.",
+            "fr": "Une heure prévue (« ~ ») peut cacher un grand retard : le bus peut passer 45 minutes plus tard, ou davantage."
+          },
+          "required": true,
+          "default": "live",
+          "options": [
+            {
+              "value": "live",
+              "label": {
+                "en": "Tracked live only",
+                "fr": "Suivis en direct seulement"
+              }
+            },
+            {
+              "value": "all",
+              "label": {
+                "en": "Also scheduled, not tracked",
+                "fr": "Aussi les passages prévus, non suivis"
+              }
+            }
+          ]
         }
       ],
       "variables": [
@@ -356,6 +386,22 @@
           "label": {
             "en": "Minutes to wait",
             "fr": "Minutes d'attente"
+          }
+        },
+        {
+          "key": "realtime",
+          "type": "boolean",
+          "label": {
+            "en": "Tracked live (yes/no)",
+            "fr": "Suivi en direct (oui/non)"
+          }
+        },
+        {
+          "key": "timing",
+          "type": "string",
+          "label": {
+            "en": "Tracked or scheduled",
+            "fr": "Suivi ou prévu"
           }
         }
       ]
@@ -502,11 +548,35 @@
           }
         },
         {
+          "key": "realtime",
+          "type": "boolean",
+          "label": {
+            "en": "Tracked live (yes/no)",
+            "fr": "Suivi en direct (oui/non)"
+          }
+        },
+        {
+          "key": "timing",
+          "type": "string",
+          "label": {
+            "en": "Tracked or scheduled",
+            "fr": "Suivi ou prévu"
+          }
+        },
+        {
           "key": "following_minutes",
           "type": "number",
           "label": {
             "en": "Minutes to the following one",
             "fr": "Minutes jusqu'au suivant"
+          }
+        },
+        {
+          "key": "following_realtime",
+          "type": "boolean",
+          "label": {
+            "en": "Following one tracked live",
+            "fr": "Suivant suivi en direct"
           }
         },
         {

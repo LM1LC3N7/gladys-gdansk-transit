@@ -228,7 +228,7 @@ export function createStopBlueprint(stop) {
 
     /**
      * Nothing known: the sentinel, no route, and a summary saying why (the
-     * stop is not served, the source is down). Published once by an outage
+     * stop is not served, the source is down). Published by an outage
      * (src/devices/outage.js), so a "2 min" from before it is not left on
      * screen.
      */

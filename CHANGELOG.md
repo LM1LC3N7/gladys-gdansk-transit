@@ -24,7 +24,10 @@ the notes of the version's GitHub Release.
 - Attribution of the data, with their dates of production and of collection, in
   the status line and the widgets.
 - Departures widget, "departure approaching" scene trigger, "read the next
-  departures" scene action.
+  departures" scene action. The trigger counts the vehicles tracked live; an
+  option of the trigger adds the scheduled departures ("~"), which can hide a
+  long delay. Both tell the scene whether the time is tracked or scheduled. A
+  run starts a scene once per number of minutes.
 - A pause after a 429, a 5xx, a source taken off the server or no answer (1
   minute doubling up to 6 hours, `Retry-After` kept), saved in `/data`, for the
   failing stop only except after a 429; bounded response bodies; a board older

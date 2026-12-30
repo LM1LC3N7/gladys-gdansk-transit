@@ -69,8 +69,8 @@ function refusedMessage(status) {
   };
 }
 
+// No "next try in N min": the text stays on the device while the pause grows.
 function pausedMessage(err) {
-  const minutes = Math.max(1, Math.ceil(err.retryInMs / 60_000));
   const why = isGone(err.status)
     ? goneMessage(err.status)
     : {
@@ -78,8 +78,8 @@ function pausedMessage(err) {
         fr: `Les ${SOURCE.fr} ont mal répondu ces derniers temps.`,
       };
   return {
-    en: `${why.en} Next try in ${minutes} min.`,
-    fr: `${why.fr} Prochain essai dans ${minutes} min.`,
+    en: `${why.en} The integration tries again by itself.`,
+    fr: `${why.fr} L’intégration réessaie seule.`,
   };
 }
 

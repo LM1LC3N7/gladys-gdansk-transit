@@ -68,9 +68,77 @@ test('a message is about the lines it names, or about everything', () => {
   assert.deepEqual(statuses([{ title: 'A', lineNumbers: ['111'] }]), ['clear', 'message']);
   assert.deepEqual(statuses([{ title: 'A', lineNumbers: '8, 111' }]), ['message', 'message']);
   assert.deepEqual(statuses([{ title: 'A', lineNumbers: [8] }]), ['message', 'clear']);
-  for (const lineNumbers of [[], undefined, null, [' '], {}]) {
+  for (const lineNumbers of [[], undefined, null, '', [' ']]) {
     assert.deepEqual(statuses([{ title: 'A', lineNumbers }]), ['message', 'message']);
   }
+  // Lines the table does not know, written as the network numbers them.
+  assert.deepEqual(statuses([{ title: 'A', lineNumbers: ['98'] }]), ['message', 'clear']);
+  assert.deepEqual(statuses([{ title: 'A', lineNumbers: ['998', 'N98'] }]), ['clear', 'message']);
+});
+
+test('a form nobody expected is "unknown", with its text, never "no message"', () => {
+  const both = ['unknown', 'unknown'];
+  // Lines that are no line number: they may be of either kind.
+  for (const lineNumbers of ['linia 8', '8 i 9', '8/9', ['8-9'], '0', {}, [{ line: 8 }], true]) {
+    assert.deepEqual(statuses([{ title: 'A', lineNumbers }]), both, JSON.stringify(lineNumbers));
+  }
+  assert.equal(
+    parse([{ title: 'Objazd', lineNumbers: '8 i 9' }]).lines[1].message,
+    '8 i 9: Objazd',
+  );
+  const long = 'linie tramwajowe 8, 9 oraz autobusy';
+  assert.deepEqual(statuses([{ title: 'A', lineNumbers: long }]), both);
+  assert.equal(parse([{ title: 'A', lineNumbers: long }]).lines[0].message, `${long}: A`);
+  // A line that is one stays certain, and so does another message.
+  assert.deepEqual(statuses([{ title: 'A', lineNumbers: ['8', '?'] }]), ['message', 'unknown']);
+  assert.deepEqual(statuses([{ title: 'A', lineNumbers: '?' }, { title: 'B' }]), [
+    'message',
+    'message',
+  ]);
+  // Dates that are none, or that end before they start.
+  const never = '0000-00-00 00:00:00';
+  for (const dates of [
+    { publishTo: never },
+    { publishFrom: never },
+    { publishFrom: '2026-12-30 08:00', publishTo: never },
+    { publishTo: '0001-01-01T00:00:00' },
+    { publishTo: '1970-01-01T00:00:00Z' },
+    { publishTo: '2026-02-30' },
+    { publishTo: '2026-02-30T10:00:00Z' },
+    { publishTo: '2026-12-29 27:61' },
+    { publishTo: '2026-13-01 10:00' },
+    { publishTo: 1_798_000_000 },
+    { publishTo: 'wczoraj' },
+    { publishFrom: '2026-12-30 08:00', publishTo: '2026-12-29' },
+    { publishFrom: '2026-12-31', publishTo: '2026-12-30 10:00' },
+  ]) {
+    const { lines } = parse([{ title: 'Objazd', ...dates }]);
+    assert.deepEqual(
+      lines.map(({ status, message }) => [status, message]),
+      [
+        ['unknown', 'Objazd'],
+        ['unknown', 'Objazd'],
+      ],
+      JSON.stringify(dates),
+    );
+  }
+  // One day, given twice, is a period.
+  assert.deepEqual(statuses([{ title: 'A', publishFrom: '2026-12-29', publishTo: '2026-12-29' }]), [
+    'clear',
+    'clear',
+  ]);
+  // No text under a name we know, an entry that is not one, more announced
+  // than given.
+  assert.deepEqual(statuses([{ tytul: 'Objazd' }]), both);
+  const over = { title: 'A', publishTo: '2026-12-01' };
+  assert.deepEqual(statuses([over]), ['clear', 'clear']);
+  assert.deepEqual(statuses([over, 'Objazd']), both);
+  assert.deepEqual(statuses(Array(201).fill(over)), both);
+  const short = parseMessages({ ...messages(NOW, [over]), count: 2 }, NOW);
+  assert.deepEqual(
+    short.lines.map(({ status }) => status),
+    both,
+  );
 });
 
 test('the text: the lines, the title, then the summary or the content, without HTML', () => {
@@ -117,7 +185,7 @@ test('the dates of a message, in the time of Gdańsk without a zone', () => {
     assert.equal(compareNow(unread, NOW), 0);
   }
   const inForce = (publishFrom, publishTo) =>
-    statuses([{ title: 'A', publishFrom, publishTo }])[0] === 'message';
+    statuses([{ title: 'A', publishFrom, publishTo }])[0] !== 'clear';
   assert.equal(inForce('2026-12-30 08:00', '2026-12-30 20:00'), true);
   assert.equal(inForce('2026-12-30 17:00', '2026-12-30 20:00'), false);
   assert.equal(inForce('2026-12-30 08:00', '2026-12-30 15:00'), false);
@@ -129,7 +197,10 @@ test('the dates of a message, in the time of Gdańsk without a zone', () => {
 
 test('"no message" is never said of an old, empty or broken document', () => {
   assert.equal(parse([], { age: DEAD_MESSAGES_SECONDS }).lines[0].status, 'clear');
-  assert.throws(() => parse([], { age: DEAD_MESSAGES_SECONDS + 1 }), refusal(/for 15 min/));
+  assert.throws(
+    () => parse([], { age: DEAD_MESSAGES_SECONDS + 1 }),
+    refusal(/updated since 30 Dec 2026, 15:44/),
+  );
   assert.throws(() => parse([], { age: -301 }), refusal(/dated in the future/));
   const bad = [
     undefined,
@@ -203,6 +274,11 @@ test('the events: only what is new, nothing when one of two messages ends', () =
   assert.deepEqual(events(state('A'), state('A')), []);
   assert.deepEqual(events(state(), state()), []);
   assert.deepEqual(events({ lines: [] }, state('A')), []);
+  // A message read with a doubt ends like another.
+  const doubtful = { lines: [{ id: 'tram', status: 'unknown', messages: ['A'] }] };
+  assert.deepEqual(events(state(), doubtful), [['new_message', 'A']]);
+  assert.deepEqual(events(doubtful, state()), [['cleared', '']]);
+  assert.deepEqual(events(state('A'), doubtful), []);
 });
 
 test('an outage shows "unknown" with its cause, and fires nothing when it ends', async () => {
@@ -214,7 +290,7 @@ test('an outage shows "unknown" with its cause, and fires nothing when it ends',
     await assert.rejects(pollDevice(gladys, { external_id: DEVICE }, config));
   }
   assert.equal(at(gladys, 'bus_status'), 'Inconnu');
-  assert.match(at(gladys, 'bus_message'), /plus mis à jour depuis 60 min/);
+  assert.match(at(gladys, 'bus_message'), /plus mis à jour depuis le \d\d\/\d\d\/\d{4} \d\d:\d\d/);
   await poll(gladys, [{ title: 'Objazd' }]);
   assert.equal(at(gladys, 'bus_status'), 'Message');
   assert.deepEqual(gladys.sceneEvents, []);
@@ -244,6 +320,15 @@ test('the widget: valid, a message about both written once, the source and its d
     config: normalizeConfig({ watch_messages: false }),
   });
   assert.match(off.components[0].text.en, /not watched/);
+});
+
+test('the widget of a source that refuses asks it once, not at every display', async () => {
+  const calls = stubFetch({ [MESSAGES]: messages(Date.now(), [], { age: 3600 }) });
+  for (let i = 0; i < 5; i += 1) {
+    const card = await WIDGETS.network_messages(createFakeGladys(), { config });
+    assert.match(card.components[0].text.en, /not been updated since/);
+  }
+  assert.equal(calls.length, 1);
 });
 
 test('the scene action reads now', async () => {
