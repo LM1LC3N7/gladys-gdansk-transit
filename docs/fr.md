@@ -1,67 +1,191 @@
-# Template de démonstration
+# Gdańsk Transit
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Les **prochains passages de bus et de tramways** en temps réel près de chez
+vous à Gdańsk (Pologne), et les messages du réseau, dans Gladys.
 
-## Ce que vous obtenez
+Intégration non officielle : elle n’est ni affiliée ni approuvée par la Ville
+de Gdańsk, le Zarząd Transportu Miejskiego w Gdańsku (ZTM) ou Gdańskie Autobusy
+i Tramwaje (GAiT). Elle ne porte aucun logo, et ses noms n’utilisent pas ces
+marques (les appareils commencent par **Gdańsk –**).
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+Elle a été testée sur les données ouvertes réelles, jamais dans une vraie maison :
+dites-nous sur le forum Gladys comment elle se comporte chez vous.
 
-## Configuration
+## Démarrer en 3 étapes
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+Aucune connaissance technique n’est nécessaire, ni aucun compte : il n’y a
+**rien à créer, aucune clé**.
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+1. **Vérifiez l’adresse de votre maison dans Gladys** : _Paramètres →
+   Maisons_. La maison doit avoir une position sur la carte. L’intégration
+   s’en sert pour trouver les arrêts près de chez vous. La position reste dans
+   votre Gladys.
+2. **Installez l’intégration** depuis le catalogue des intégrations, et
+   acceptez l’accès à la position de la maison. Ouvrez sa page de configuration
+   et cliquez sur **Enregistrer**, sans rien remplir.
+3. Ouvrez l’onglet **Découverte** de l’intégration. Les 3 arrêts les plus
+   proches de chez vous y sont proposés, avec leur nom, le numéro du poteau et
+   la direction de leurs lignes, ex. « Gdańsk – Brama Wyżynna 01 (8 → …) ».
+   Cliquez sur **Ajouter** sur chacun de ceux que vous voulez.
 
-## Actions
+C’est tout. Vous avez maintenant les **prochains passages** à chaque arrêt.
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+Le message en haut de la page de configuration indique quoi faire ensuite.
+Par exemple : « Prêt : 3 arrêts et les messages du réseau à ajouter. Ouvrez l’onglet Découverte… ».
+
+Les noms d’appareils commencent par **Gdańsk –** : ils sont faciles à trouver
+dans la liste des appareils de Gladys. Vous pouvez les renommer librement dans
+Gladys.
+
+### Afficher les passages sur le tableau de bord
+
+1. Ouvrez le tableau de bord, puis cliquez sur **Modifier**.
+2. Ajoutez un widget et choisissez **Passages à Gdańsk**.
+3. Choisissez l’arrêt, puis enregistrez.
+
+Les passages suivis en temps réel sont en vert. Les horaires théoriques
+portent un **~** et sont en gris : « ~12 min » veut dire « prévu dans 12
+minutes ».
+
+## D’où viennent les passages
+
+- **Le tableau de chaque arrêt** : les données ouvertes de Gdańsk donnent, pour
+  chaque arrêt, les courses des prochaines minutes avec leur ligne, leur
+  direction, leur heure prévue et, pour un véhicule en route, son heure réelle.
+  Il est lu une fois par minute par défaut pour chacun de vos arrêts ;
+  l’intervalle le plus court possible est de 30 secondes.
+- **Les 30 prochaines minutes seulement** : la source ne regarde pas plus loin.
+  « Aucun passage dans les 30 min » ne veut pas dire que le service est fini.
+- **Un horaire théorique (~)** : le véhicule n’est pas parti, ne transmet pas sa
+  position, ou la source donne un retard impossible à croire (plus d’une
+  heure). L’heure est alors celle des horaires.
+- **Les bus et tramways qui terminent leur course à l’arrêt** ne sont pas
+  affichés : on ne peut pas y monter.
+- **Directions affichées dans l’onglet Découverte** : Transitous, un service
+  communautaire gratuit, interrogé environ une fois par jour et par arrêt (un
+  redémarrage de l’intégration interroge de nouveau).
+
+Quand un serveur est surchargé (HTTP 429, 5xx), ne publie plus les données (HTTP
+404, 410) ou ne répond pas, l’intégration le laisse tranquille une minute, puis
+2, 4… jusqu’à 6 heures, ou plus longtemps s’il le demande (`Retry-After`,
+plafonné à 6 heures). Cette pause survit à un redémarrage de l’intégration. Une
+lecture en échec ne change rien sur les appareils ; après 3 lectures en échec
+d’affilée (ou 5 minutes), ils affichent 999, une ligne vide et la raison dans le
+résumé, et la ligne d’état de l’intégration la dit aussi, jusqu’à la prochaine
+bonne lecture. Un tableau que la source n’a pas mis à jour depuis plus de 10
+minutes est traité de la même façon.
+
+**Un arrêt non desservi aujourd’hui** (une ligne qui ne roule que les jours
+d’école, par exemple) garde son dernier tableau, vieux de plusieurs heures.
+L’intégration ne peut pas le distinguer d’une source arrêtée : elle affiche
+« Rien d’annoncé… l’arrêt n’est pas desservi en ce moment, ou la source est
+arrêtée », et 999.
+
+## Les messages du réseau
+
+L’appareil **Gdańsk – Messages du réseau** dit si la régulation du trafic a un
+message en vigueur pour les **tramways**, et pour les **bus et autres lignes** :
+
+- **état** : « Aucun message », « Message », ou « Inconnu » quand la source ne
+  répond pas ;
+- **message** : le texte, vide sans message. Il commence par les lignes
+  concernées, et il est **écrit en polonais**.
+
+La source ne dit pas si un message est grave : l’intégration ne le devine pas.
+Un message qui ne nomme aucune ligne compte pour les deux. Pour vous passer de
+cet appareil, désactivez **Surveiller les messages du réseau** dans la
+configuration.
+
+Aucun message n’était en vigueur pendant l’écriture de l’intégration :
+l’affichage d’un vrai message n’a pas pu être vérifié.
+
+## Surveiller d’autres arrêts (travail, école…)
+
+Pour un arrêt loin de chez vous :
+
+1. En bas de la page de configuration, cliquez sur **Chercher un arrêt**.
+   Tapez le nom de l’arrêt, ex. « Dworzec Główny » ou « brama wyzynna » (les
+   lettres polonaises sont facultatives).
+2. La réponse liste les arrêts avec leur code et la direction de leurs lignes.
+3. Copiez le code (`2101`) dans **Arrêts**, enregistrez, puis ajoutez l’arrêt
+   dans l’onglet **Découverte**.
+
+Les poteaux d’un même lieu partagent son nom, pas leur numéro (« Brama Wyżynna
+01 », « Brama Wyżynna 02 »…) : ce sont ses directions et ses quais. Choisissez
+celui où vous montez.
+
+### Aller plus loin
+
+Le champ **Arrêts** accepte plusieurs codes séparés par des virgules, un filtre
+de lignes après `@` et un nom après `:`.
+
+| Saisie                    | Signification                            |
+| ------------------------- | ---------------------------------------- |
+| `1016`                    | toutes les lignes passant à l’arrêt 1016 |
+| `1016@111`                | la ligne 111 seulement                   |
+| `1016@111\|154`           | les lignes 111 et 154                    |
+| `1016@111:Bus du travail` | ligne 111, affichée « Bus du travail »   |
+| `2101, 1016`              | deux arrêts                              |
+
+Les lignes sont nommées par leur numéro, comme sur les panneaux : `8`, `111`,
+`N1`, `M32`.
+
+## Ce que contient chaque appareil d’arrêt
+
+- **Prochain passage**, **Passage 2**… : les minutes d’attente. 999 veut dire
+  aucun passage dans les 30 prochaines minutes, ou pas de données pour le
+  moment (le résumé dit lequel).
+- **Ligne du prochain passage**… : la ligne (« 8 », « 111 »).
+- **Prochains passages** : un résumé, ex. `8 3 min · 9 ~11 min`.
 
 ## Scènes
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+**Déclencheur – Passage imminent** : un passage descend sous 1, 2, 3, 5, 10 ou
+15 minutes. Exemple : « quand le 8 est à 5 minutes, allumer l’entrée ».
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+**Action – Lire les prochains passages** : ex. un message chaque matin « Votre
+8 passe dans {{minutes}} minutes ».
 
-## Tableau de bord
+**Déclencheur – Message du réseau** : un nouveau message est publié pour les
+tramways ou les bus, ou il n’y en a plus. Exemple : « quand un nouveau message
+est publié pour les tramways, me l’envoyer ».
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+**Action – Lire les messages du réseau** : les messages en vigueur, maintenant.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+| Message ou symptôme                                           | Que faire                                                                                                              |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| « indiquez l’adresse de votre maison »                        | _Paramètres → Maisons_ : placez la maison sur la carte, puis enregistrez de nouveau la configuration de l’intégration. |
+| « Gladys n’a pas partagé la position de votre maison »        | Réinstallez l’intégration en acceptant l’accès à la position, ou tapez des codes d’arrêt.                              |
+| Rien dans l’onglet Découverte                                 | Lisez le message de la page de configuration : il dit ce qui manque.                                                   |
+| « L’arrêt … n’est pas dans la liste des arrêts »              | Vérifiez le code avec **Chercher un arrêt**. Un tout nouvel arrêt arrive avec la version suivante de l’intégration.    |
+| « Rien d’annoncé à l’arrêt … »                                | L’arrêt n’a aucune course aujourd’hui, ou la source est arrêtée : comparez avec un autre arrêt.                        |
+| « n’ont pas de tableau des passages pour l’arrêt … »          | La source ne connaît pas cet arrêt : choisissez le poteau voisin.                                                      |
+| « ont mal répondu ces derniers temps. Prochain essai dans … » | Rien à faire : l’intégration réessaie seule, à l’heure indiquée ; les appareils affichent 999.                         |
+| Un arrêt reste à 999                                          | Aucun passage dans les 30 prochaines minutes, ou un filtre de lignes qui ne correspond à aucune ligne de l’arrêt.      |
+| Tous les passages portent un ~                                | Les véhicules de cet arrêt ne transmettent pas encore leur position : les heures sont celles des horaires.             |
+
+## Vie privée, données et licences
+
+- La position de la maison ne sert qu’à chercher les arrêts proches, dans la
+  liste d’arrêts livrée avec l’intégration : la position elle-même n’est envoyée nulle
+  part.
+- Données : **Source : Zarząd Transportu Miejskiego w Gdańsku**
+  (<http://www.ztm.gda.pl/otwarty_ztm>) — la liste des arrêts (mise à jour avec
+  les versions de l’intégration), les passages et les messages (lus en
+  fonctionnement), issus des
+  [données ouvertes de Gdańsk](https://ckan.multimediagdansk.pl/dataset/tristar),
+  CC BY. La ligne d’état et les widgets donnent la date de **production** des
+  données et celle de leur **relevé** ; la ligne d’état les met à jour une fois
+  par heure. Les attentes sont calculées par l’intégration à partir des heures
+  de la source. Les données sont fournies « telles quelles », sans garantie.
+- Pour lire les passages, l’intégration envoie les numéros de vos arrêts au
+  serveur des données ouvertes de Gdańsk, et ceux des arrêts qu’elle suggère à
+  Transitous.
+- ZTM et GAiT et leurs logos sont ou peuvent être des noms et des marques de
+  leurs propriétaires ; cette intégration est non officielle, ni affiliée ni
+  approuvée par eux, et n’utilise aucun logo.
+- Directions et descriptions des arrêts : [Transitous](https://transitous.org/sources/),
+  un service communautaire gratuit, à partir des mêmes données.
+- Code de l’intégration : licence Apache 2.0.

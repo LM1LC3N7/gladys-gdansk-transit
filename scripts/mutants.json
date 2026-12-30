@@ -1,0 +1,512 @@
+[
+  {
+    "name": "a paused source is still read",
+    "file": "src/api/http.js",
+    "from": "if (left > 0) {\n    throw new SourcePausedError",
+    "to": "if (left < 0) {\n    throw new SourcePausedError"
+  },
+  {
+    "name": "a 429 does not pause",
+    "file": "src/api/http.js",
+    "from": "response.status === 429 || response.status >= 500",
+    "to": "response.status >= 500"
+  },
+  {
+    "name": "Retry-After ignored",
+    "file": "src/api/http.js",
+    "from": "Math.max(growing, asked ?? 0)",
+    "to": "growing"
+  },
+  {
+    "name": "no 6 h cap",
+    "file": "src/api/http.js",
+    "from": "return Math.min(PAUSE_MAX_MS, Math.max(growing, asked ?? 0));",
+    "to": "return Math.max(growing, asked ?? 0);"
+  },
+  {
+    "name": "the pause does not grow",
+    "file": "src/api/http.js",
+    "from": "PAUSE_MIN_MS * 2 ** Math.min(",
+    "to": "PAUSE_MIN_MS * 1 ** Math.min("
+  },
+  {
+    "name": "a success does not lift the pause",
+    "file": "src/api/http.js",
+    "from": "    recordSuccess(key);\n",
+    "to": "\n"
+  },
+  {
+    "name": "Retry-After date read on our clock",
+    "file": "src/api/http.js",
+    "from": "Number.isFinite(serverNow) ? serverNow : wallNow",
+    "to": "wallNow"
+  },
+  {
+    "name": "streamed body unbounded",
+    "file": "src/api/http.js",
+    "from": "if (size > maxBytes) throw",
+    "to": "if (false) throw"
+  },
+  {
+    "name": "announced body unbounded",
+    "file": "src/api/http.js",
+    "from": "Number.isFinite(announced) && announced > maxBytes",
+    "to": "false"
+  },
+  {
+    "name": "a saved pause past 6 h accepted",
+    "file": "src/api/http.js",
+    "from": "|| left > PAUSE_MAX_MS) continue",
+    "to": ") continue"
+  },
+  {
+    "name": "pause saved without the wall clock",
+    "file": "src/api/http.js",
+    "from": "entries[key] = { until: wallNow + left,",
+    "to": "entries[key] = { until: left,"
+  },
+  {
+    "name": "restored pause on the wall clock",
+    "file": "src/api/http.js",
+    "from": "pauses.set(key, { until: monoNow + left, failures })",
+    "to": "pauses.set(key, { until: left, failures })"
+  },
+  {
+    "name": "a pause decided on the wall clock",
+    "file": "src/api/http.js",
+    "from": "return Math.max(0, pause.until - clock.monotonic());",
+    "to": "return Math.max(0, pause.until - clock.now());"
+  },
+  {
+    "name": "getConfig not tried again",
+    "file": "src/configLoader.js",
+    "from": "      timer = timers.setTimeout(() => attempt(current), delayMs);\n",
+    "to": "\n"
+  },
+  {
+    "name": "getConfig spacing not capped",
+    "file": "src/configLoader.js",
+    "from": "Math.min(delayMs * 2, CONFIG_RETRY_MAX_MS)",
+    "to": "delayMs * 2"
+  },
+  {
+    "name": "an old connection's config applied",
+    "file": "src/configLoader.js",
+    "from": "    if (current !== generation) return;\n    delayMs = CONFIG_RETRY_FIRST_MS;",
+    "to": "    delayMs = CONFIG_RETRY_FIRST_MS;"
+  },
+  {
+    "name": "tick tolerance a tenth of any interval (alerts at 270 s)",
+    "file": "src/devices/pollSchedule.js",
+    "from": "Math.min(intervalMs * TOLERANCE_RATIO, TICK_SLACK_MS)",
+    "to": "intervalMs * TOLERANCE_RATIO"
+  },
+  {
+    "name": "an inflated file unbounded",
+    "file": "scripts/gtfsZip.mjs",
+    "from": "inflateRawSync(data, { maxOutputLength: maxInflatedBytes })",
+    "to": "inflateRawSync(data)"
+  },
+  {
+    "name": "a ZIP offset out of bounds read",
+    "file": "scripts/gtfsZip.mjs",
+    "from": "if (!Number.isInteger(pos) || pos < 0 || pos + length > zip.length) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "streamed inflate unbounded",
+    "file": "scripts/gtfsZip.mjs",
+    "from": "if (size > maxInflatedBytes) return fail(tooLarge());",
+    "to": "if (false) return fail(tooLarge());"
+  },
+  {
+    "name": "rows unbounded",
+    "file": "scripts/gtfsZip.mjs",
+    "from": "if (this.rows > this.maxRows) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "stored file unbounded",
+    "file": "scripts/gtfsZip.mjs",
+    "from": "if (data.length > maxInflatedBytes) throw tooLarge();",
+    "to": "if (false) throw tooLarge();"
+  },
+  {
+    "name": "departures interval under 30 s accepted",
+    "file": "src/network.js",
+    "from": "rebuildMs: 30_000,",
+    "to": "rebuildMs: 10_000,"
+  },
+  {
+    "name": "the Polish ł not folded",
+    "file": "src/api/stops.js",
+    "from": "    .replace(/[łŁ]/g, (letter) => (letter === 'ł' ? 'l' : 'L'))\n",
+    "to": ""
+  },
+  {
+    "name": "a 404 of a feed never pauses",
+    "file": "src/api/http.js",
+    "from": "const gone = pauseGone && (",
+    "to": "const gone = false && ("
+  },
+  {
+    "name": "every 404 pauses (directories too)",
+    "file": "src/api/http.js",
+    "from": "const gone = pauseGone && (",
+    "to": "const gone = true && ("
+  },
+  {
+    "name": "no attribution during a partial outage",
+    "file": "src/status.js",
+    "from": "${all ? '' : credit.en}",
+    "to": ""
+  },
+  {
+    "name": "republication on the wall clock",
+    "file": "src/devices/stateCache.js",
+    "from": "now = performance.now()",
+    "to": "now = Date.now()"
+  },
+  {
+    "name": "the failure of a stop pauses every stop",
+    "file": "src/api/http.js",
+    "from": "  const key = entryKey(url, entry);\n  const left",
+    "to": "  const key = sourceKey(url);\n  const left"
+  },
+  {
+    "name": "a 429 pauses one stop only",
+    "file": "src/api/http.js",
+    "from": "response.status === 429 ? sourceKey(url) : key",
+    "to": "key"
+  },
+  {
+    "name": "the shorter pause holds",
+    "file": "src/api/http.js",
+    "from": "b.until - a.until",
+    "to": "a.until - b.until"
+  },
+  {
+    "name": "a good stop does not lift the count of the source",
+    "file": "src/api/http.js",
+    "from": "    recordSuccess(sourceKey(url));\n",
+    "to": ""
+  },
+  {
+    "name": "the route filter ignored",
+    "file": "src/api/realtime.js",
+    "from": "stop.routes.length === 0 || stop.routes.includes(normalizeRoute(run.route))",
+    "to": "true"
+  },
+  {
+    "name": "a gone departure kept",
+    "file": "src/api/realtime.js",
+    "from": "run.time >= nowSeconds - DEPARTED_GRACE_SECONDS",
+    "to": "true"
+  },
+  {
+    "name": "no grace for a vehicle just gone",
+    "file": "src/api/realtime.js",
+    "from": "nowSeconds - DEPARTED_GRACE_SECONDS",
+    "to": "nowSeconds"
+  },
+  {
+    "name": "a dead board served",
+    "file": "src/api/realtime.js",
+    "from": "if (age > DEAD_BOARD_SECONDS)",
+    "to": "if (false)"
+  },
+  {
+    "name": "an old empty board is \"no departure\"",
+    "file": "src/api/realtime.js",
+    "from": "if (age > DEAD_BOARD_SECONDS)",
+    "to": "if (age > DEAD_BOARD_SECONDS && payload.departures.length > 0)"
+  },
+  {
+    "name": "an empty body is an empty board",
+    "file": "src/api/realtime.js",
+    "from": "if (payload === undefined)",
+    "to": "if (payload === undefined) return { producedAt: now, runs: [] };\n  if (payload === undefined)"
+  },
+  {
+    "name": "nothing readable is \"no departure\"",
+    "file": "src/api/realtime.js",
+    "from": "payload.departures.length > 0 && read.length === 0",
+    "to": "false"
+  },
+  {
+    "name": "a board without a list accepted",
+    "file": "src/api/realtime.js",
+    "from": "if (!Array.isArray(payload?.departures)) throw unreadable(what, 'no list of departures');",
+    "to": "payload ??= {};\n  payload.departures ??= [];"
+  },
+  {
+    "name": "a delay of four hours believed",
+    "file": "src/api/realtime.js",
+    "from": "    delay <= MAX_DELAY_SECONDS &&\n",
+    "to": ""
+  },
+  {
+    "name": "a vehicle hours early believed",
+    "file": "src/api/realtime.js",
+    "from": "    delay >= MIN_DELAY_SECONDS &&\n",
+    "to": ""
+  },
+  {
+    "name": "a prediction nobody refreshes believed",
+    "file": "src/api/realtime.js",
+    "from": "nowSeconds - refreshed <= DEAD_PREDICTION_SECONDS",
+    "to": "true"
+  },
+  {
+    "name": "an undated prediction believed",
+    "file": "src/api/realtime.js",
+    "from": "    refreshed !== null &&\n    nowSeconds - refreshed <= DEAD_PREDICTION_SECONDS;",
+    "to": "    (refreshed === null || nowSeconds - refreshed <= DEAD_PREDICTION_SECONDS);"
+  },
+  {
+    "name": "the status of the source ignored",
+    "file": "src/api/realtime.js",
+    "from": "    entry.status === 'REALTIME' &&\n",
+    "to": ""
+  },
+  {
+    "name": "the delay not counted",
+    "file": "src/api/realtime.js",
+    "from": "time: realtime ? estimated : scheduled",
+    "to": "time: scheduled"
+  },
+  {
+    "name": "an unbelievable estimate shown as the time",
+    "file": "src/api/realtime.js",
+    "from": "time: realtime ? estimated : scheduled",
+    "to": "time: estimated ?? scheduled"
+  },
+  {
+    "name": "the terminating vehicles shown",
+    "file": "src/api/realtime.js",
+    "from": "    .filter((run) => !setsDownOnly(stop, run))\n",
+    "to": ""
+  },
+  {
+    "name": "a vehicle under two runs shown twice",
+    "file": "src/api/realtime.js",
+    "from": "    .filter(({ departure }) => !seen.has(departure) && seen.add(departure))\n",
+    "to": ""
+  },
+  {
+    "name": "two vehicles at once shown as one",
+    "file": "src/api/realtime.js",
+    "from": "entry.vehicleService ?? tripId",
+    "to": "null"
+  },
+  {
+    "name": "the two calls of a run confused",
+    "file": "src/api/realtime.js",
+    "from": "`${entry.trip ?? entry.id}_${scheduled}`",
+    "to": "`${entry.trip ?? entry.id}`"
+  },
+  {
+    "name": "the board not sorted",
+    "file": "src/api/realtime.js",
+    "from": "    .sort((a, b) => a.time - b.time);",
+    "to": "    .slice();"
+  },
+  {
+    "name": "the clock of the home judges the board",
+    "file": "src/api/realtime.js",
+    "from": "const at = serverNow ?? now;",
+    "to": "const at = now;"
+  },
+  {
+    "name": "the countdown frozen while the board is cached",
+    "file": "src/api/realtime.js",
+    "from": "board.now + Math.max(0, mono - board.mono)",
+    "to": "board.now"
+  },
+  {
+    "name": "the board outlives the poll schedule (120 s reads)",
+    "file": "src/api/realtime.js",
+    "from": "readFloorMs(Math.max(interval, BOARD_REBUILD_MS)) - 1_000",
+    "to": "Math.max(interval, BOARD_REBUILD_MS)"
+  },
+  {
+    "name": "a board served for an hour",
+    "file": "src/api/realtime.js",
+    "from": "Math.min(config.departures_poll_frequency * 1000, MAX_BOARD_AGE_MS)",
+    "to": "config.departures_poll_frequency * 1000"
+  },
+  {
+    "name": "a read in flight not shared",
+    "file": "src/api/realtime.js",
+    "from": "  if (pending) return pending;\n",
+    "to": ""
+  },
+  {
+    "name": "a read of the old configuration kept",
+    "file": "src/api/realtime.js",
+    "from": "if (inFlight.get(id) === promise) boards.set(id, board);",
+    "to": "boards.set(id, board);"
+  },
+  {
+    "name": "a stop served the board of another",
+    "file": "src/api/realtime.js",
+    "from": "const last = boards.get(id);",
+    "to": "const last = [...boards.values()][0];"
+  },
+  {
+    "name": "the dates of a reading lost",
+    "file": "src/api/realtime.js",
+    "from": "  datesOfReading.set(departures, {",
+    "to": "  void ({"
+  },
+  {
+    "name": "a date in the future trusted",
+    "file": "src/api/openData.js",
+    "from": "if (at - now > FUTURE_SECONDS * 1000)",
+    "to": "if (false)"
+  },
+  {
+    "name": "a missing date trusted",
+    "file": "src/api/openData.js",
+    "from": "if (!Number.isFinite(at)) throw unreadable(what, 'no production date');",
+    "to": "if (!Number.isFinite(at)) return now;"
+  },
+  {
+    "name": "a paused source without its message",
+    "file": "src/api/openData.js",
+    "from": "{ userMessage: pausedMessage(err) }",
+    "to": "{}"
+  },
+  {
+    "name": "a gone source without its message",
+    "file": "src/api/openData.js",
+    "from": "  if (isGone(status)) return goneMessage(status);\n",
+    "to": ""
+  },
+  {
+    "name": "the status line refreshed at every read",
+    "file": "src/api/openData.js",
+    "from": "if (announcedAt !== null && mono - announcedAt < DATES_REFRESH_MS) return;",
+    "to": ""
+  },
+  {
+    "name": "the dates never refreshed",
+    "file": "src/api/openData.js",
+    "from": "mono - announcedAt < DATES_REFRESH_MS",
+    "to": "true"
+  },
+  {
+    "name": "the dates in the zone of the container",
+    "file": "src/api/openData.js",
+    "from": "  en: new Intl.DateTimeFormat('en-GB', {\n    timeZone: TIME_ZONE,",
+    "to": "  en: new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Asia/Tokyo',"
+  },
+  {
+    "name": "the shipped set-down runs ignored",
+    "file": "src/api/stops.js",
+    "from": "if (stop.setDown.has(`${routeId}:${variant}`)) return true;",
+    "to": ""
+  },
+  {
+    "name": "a run starting at the stop of its name dropped",
+    "file": "src/api/stops.js",
+    "from": "!startsHere && headsign",
+    "to": "headsign"
+  },
+  {
+    "name": "an unknown tram line read as a bus",
+    "file": "src/api/stops.js",
+    "from": "/^\\d{1,2}$/.test(label) || label === 'N0'",
+    "to": "label === 'N0'"
+  },
+  {
+    "name": "an old document is \"no message\"",
+    "file": "src/api/messages.js",
+    "from": "if (now - producedAt > DEAD_MESSAGES_SECONDS * 1000)",
+    "to": "if (false)"
+  },
+  {
+    "name": "messages announced but unreadable are \"no message\"",
+    "file": "src/api/messages.js",
+    "from": "if (entries.length === 0 && (results.length > 0 || payload.count > 0))",
+    "to": "if (false)"
+  },
+  {
+    "name": "a document without a list is \"no message\"",
+    "file": "src/api/messages.js",
+    "from": "if (!Array.isArray(results)) throw unreadable(what, 'no list of messages');",
+    "to": "if (!Array.isArray(results)) return { producedAt: now, lines: [] };"
+  },
+  {
+    "name": "a message ahead of its time shown",
+    "file": "src/api/messages.js",
+    "from": "compareNow(entry.publishFrom, now) >= 0 && ",
+    "to": ""
+  },
+  {
+    "name": "a message past its end shown",
+    "file": "src/api/messages.js",
+    "from": " && compareNow(entry.publishTo, now) <= 0",
+    "to": ""
+  },
+  {
+    "name": "a message without a line is about nobody",
+    "file": "src/api/messages.js",
+    "from": "numbers.length > 0 ? numbers.map(modeOfLine) : messages.keys()",
+    "to": "numbers.map(modeOfLine)"
+  },
+  {
+    "name": "the message unbounded",
+    "file": "src/api/messages.js",
+    "from": "message: boundMessage(own.join(' · '))",
+    "to": "message: own.join(' · ')"
+  },
+  {
+    "name": "the HTML kept",
+    "file": "src/api/messages.js",
+    "from": ".replace(/<[^<>]*>/g, '')",
+    "to": ""
+  },
+  {
+    "name": "the clock of the home judges the messages",
+    "file": "src/api/messages.js",
+    "from": "const at = serverNow ?? now;",
+    "to": "const at = now;"
+  },
+  {
+    "name": "an old message fires again",
+    "file": "src/scenes/triggers.js",
+    "from": "line.messages.filter((text) => !was.messages.includes(text))",
+    "to": "line.messages"
+  },
+  {
+    "name": "the end of the messages not fired",
+    "file": "src/scenes/triggers.js",
+    "from": "was.status === MESSAGE_STATUS.MESSAGE && line.status === MESSAGE_STATUS.CLEAR",
+    "to": "false"
+  },
+  {
+    "name": "the cause of an outage not shown",
+    "file": "src/devices/stop.js",
+    "from": "err?.userMessage?.[config.language] ?? NO_DATA_SUMMARY[config.language]",
+    "to": "NO_DATA_SUMMARY[config.language]"
+  },
+  {
+    "name": "the last status kept during an outage",
+    "file": "src/devices/networkMessages.js",
+    "from": "status: MESSAGE_STATUS.UNKNOWN, message",
+    "to": "status: MESSAGE_STATUS.CLEAR, message"
+  },
+  {
+    "name": "the messages alone said to be ready",
+    "file": "src/status.js",
+    "from": "if (stopless && !blueprints.some(isCreated))",
+    "to": "if (blueprints.length === 0)"
+  },
+  {
+    "name": "the messages read under a minute",
+    "file": "src/config.js",
+    "from": "      MIN_MESSAGES_POLL_FREQUENCY,\n",
+    "to": ""
+  }
+]

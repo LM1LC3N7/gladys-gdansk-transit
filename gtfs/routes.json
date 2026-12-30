@@ -1,0 +1,389 @@
+{
+ "source": "Zarząd Transportu Miejskiego w Gdańsku (http://www.ztm.gda.pl/otwarty_ztm)",
+ "url": "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/30e783e4-2bec-4a7d-bb22-ee3e3b26ca96/download/gtfsgoogle.zip",
+ "terms": "https://ckan.multimediagdansk.pl/dataset/tristar",
+ "produced": "2026-12-30",
+ "collected": "2026-12-30",
+ "routes": {
+  "2": {
+   "label": "2",
+   "mode": "tram"
+  },
+  "3": {
+   "label": "3",
+   "mode": "tram"
+  },
+  "4": {
+   "label": "4",
+   "mode": "tram"
+  },
+  "5": {
+   "label": "5",
+   "mode": "tram"
+  },
+  "6": {
+   "label": "6",
+   "mode": "tram"
+  },
+  "7": {
+   "label": "7",
+   "mode": "tram"
+  },
+  "8": {
+   "label": "8",
+   "mode": "tram"
+  },
+  "9": {
+   "label": "9",
+   "mode": "tram"
+  },
+  "10": {
+   "label": "10",
+   "mode": "tram"
+  },
+  "11": {
+   "label": "11",
+   "mode": "tram"
+  },
+  "12": {
+   "label": "12",
+   "mode": "tram"
+  },
+  "100": {
+   "label": "100",
+   "mode": "bus"
+  },
+  "106": {
+   "label": "106",
+   "mode": "bus"
+  },
+  "107": {
+   "label": "107",
+   "mode": "bus"
+  },
+  "108": {
+   "label": "108",
+   "mode": "bus"
+  },
+  "110": {
+   "label": "110",
+   "mode": "bus"
+  },
+  "111": {
+   "label": "111",
+   "mode": "bus"
+  },
+  "112": {
+   "label": "112",
+   "mode": "bus"
+  },
+  "113": {
+   "label": "113",
+   "mode": "bus"
+  },
+  "115": {
+   "label": "115",
+   "mode": "bus"
+  },
+  "116": {
+   "label": "116",
+   "mode": "bus"
+  },
+  "117": {
+   "label": "117",
+   "mode": "bus"
+  },
+  "118": {
+   "label": "118",
+   "mode": "bus"
+  },
+  "120": {
+   "label": "120",
+   "mode": "bus"
+  },
+  "122": {
+   "label": "122",
+   "mode": "bus"
+  },
+  "123": {
+   "label": "123",
+   "mode": "bus"
+  },
+  "124": {
+   "label": "124",
+   "mode": "bus"
+  },
+  "126": {
+   "label": "126",
+   "mode": "bus"
+  },
+  "127": {
+   "label": "127",
+   "mode": "bus"
+  },
+  "130": {
+   "label": "130",
+   "mode": "bus"
+  },
+  "131": {
+   "label": "131",
+   "mode": "bus"
+  },
+  "132": {
+   "label": "132",
+   "mode": "bus"
+  },
+  "136": {
+   "label": "136",
+   "mode": "bus"
+  },
+  "138": {
+   "label": "138",
+   "mode": "bus"
+  },
+  "143": {
+   "label": "143",
+   "mode": "bus"
+  },
+  "148": {
+   "label": "148",
+   "mode": "bus"
+  },
+  "149": {
+   "label": "149",
+   "mode": "bus"
+  },
+  "154": {
+   "label": "154",
+   "mode": "bus"
+  },
+  "155": {
+   "label": "155",
+   "mode": "bus"
+  },
+  "156": {
+   "label": "156",
+   "mode": "bus"
+  },
+  "157": {
+   "label": "157",
+   "mode": "bus"
+  },
+  "158": {
+   "label": "158",
+   "mode": "bus"
+  },
+  "162": {
+   "label": "162",
+   "mode": "bus"
+  },
+  "166": {
+   "label": "166",
+   "mode": "bus"
+  },
+  "167": {
+   "label": "167",
+   "mode": "bus"
+  },
+  "168": {
+   "label": "168",
+   "mode": "bus"
+  },
+  "169": {
+   "label": "169",
+   "mode": "bus"
+  },
+  "171": {
+   "label": "171",
+   "mode": "bus"
+  },
+  "174": {
+   "label": "174",
+   "mode": "bus"
+  },
+  "175": {
+   "label": "175",
+   "mode": "bus"
+  },
+  "176": {
+   "label": "176",
+   "mode": "bus"
+  },
+  "178": {
+   "label": "178",
+   "mode": "bus"
+  },
+  "179": {
+   "label": "179",
+   "mode": "bus"
+  },
+  "183": {
+   "label": "183",
+   "mode": "bus"
+  },
+  "184": {
+   "label": "184",
+   "mode": "bus"
+  },
+  "186": {
+   "label": "186",
+   "mode": "bus"
+  },
+  "189": {
+   "label": "189",
+   "mode": "bus"
+  },
+  "195": {
+   "label": "195",
+   "mode": "bus"
+  },
+  "199": {
+   "label": "199",
+   "mode": "bus"
+  },
+  "208": {
+   "label": "208",
+   "mode": "bus"
+  },
+  "210": {
+   "label": "210",
+   "mode": "bus"
+  },
+  "212": {
+   "label": "212",
+   "mode": "bus"
+  },
+  "213": {
+   "label": "213",
+   "mode": "bus"
+  },
+  "227": {
+   "label": "227",
+   "mode": "bus"
+  },
+  "255": {
+   "label": "255",
+   "mode": "bus"
+  },
+  "256": {
+   "label": "256",
+   "mode": "bus"
+  },
+  "258": {
+   "label": "258",
+   "mode": "bus"
+  },
+  "262": {
+   "label": "262",
+   "mode": "bus"
+  },
+  "267": {
+   "label": "267",
+   "mode": "bus"
+  },
+  "268": {
+   "label": "268",
+   "mode": "bus"
+  },
+  "269": {
+   "label": "269",
+   "mode": "bus"
+  },
+  "276": {
+   "label": "276",
+   "mode": "bus"
+  },
+  "283": {
+   "label": "283",
+   "mode": "bus"
+  },
+  "289": {
+   "label": "289",
+   "mode": "bus"
+  },
+  "295": {
+   "label": "295",
+   "mode": "bus"
+  },
+  "307": {
+   "label": "307",
+   "mode": "bus"
+  },
+  "332": {
+   "label": "M32",
+   "mode": "bus"
+  },
+  "400": {
+   "label": "N0",
+   "mode": "tram"
+  },
+  "401": {
+   "label": "N1",
+   "mode": "bus"
+  },
+  "402": {
+   "label": "N2",
+   "mode": "bus"
+  },
+  "403": {
+   "label": "N3",
+   "mode": "bus"
+  },
+  "404": {
+   "label": "N4",
+   "mode": "bus"
+  },
+  "405": {
+   "label": "N5",
+   "mode": "bus"
+  },
+  "406": {
+   "label": "N6",
+   "mode": "bus"
+  },
+  "408": {
+   "label": "N8",
+   "mode": "bus"
+  },
+  "409": {
+   "label": "N9",
+   "mode": "bus"
+  },
+  "414": {
+   "label": "N14",
+   "mode": "bus"
+  },
+  "416": {
+   "label": "N16",
+   "mode": "bus"
+  },
+  "478": {
+   "label": "N78",
+   "mode": "bus"
+  },
+  "489": {
+   "label": "N89",
+   "mode": "bus"
+  },
+  "507": {
+   "label": "507",
+   "mode": "bus"
+  },
+  "512": {
+   "label": "512",
+   "mode": "bus"
+  },
+  "808": {
+   "label": "T8",
+   "mode": "bus"
+  },
+  "809": {
+   "label": "T9",
+   "mode": "bus"
+  },
+  "911": {
+   "label": "911",
+   "mode": "bus"
+  }
+ }
+}
