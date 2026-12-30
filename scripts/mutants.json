@@ -850,5 +850,47 @@
     "file": "src/api/realtime.js",
     "from": "gone: run.time < nowSeconds",
     "to": "gone: false"
+  },
+  {
+    "name": "one failure for the requests sent together: requests refused together counted one by one",
+    "file": "src/api/http.js",
+    "from": "(last?.order > sentAt ? 0 : 1)",
+    "to": "1"
+  },
+  {
+    "name": "one failure for the requests sent together: a second round of failures not counted",
+    "file": "src/api/http.js",
+    "from": "(last?.order > sentAt ? 0 : 1)",
+    "to": "(last ? 0 : 1)"
+  },
+  {
+    "name": "one failure for the requests sent together: bodies cut together counted one by one",
+    "file": "src/api/http.js",
+    "from": "failuresInARow(bodyFailures.get(key), sentAt)",
+    "to": "(bodyFailures.get(key)?.failures ?? 0) + 1"
+  },
+  {
+    "name": "one failure for the requests sent together: the bodies cut one after the other not counted",
+    "file": "src/api/http.js",
+    "from": "failuresInARow(bodyFailures.get(key), sentAt)",
+    "to": "1"
+  },
+  {
+    "name": "one failure for the requests sent together: the place of a cut body forgotten",
+    "file": "src/api/http.js",
+    "from": "bodyFailures.set(key, { failures, order: ++events });",
+    "to": "bodyFailures.set(key, { failures, order: 0 });"
+  },
+  {
+    "name": "one failure for the requests sent together: a restored pause never lifted",
+    "file": "src/api/http.js",
+    "from": "failures, order: 0 });",
+    "to": "failures });"
+  },
+  {
+    "name": "one failure for the requests sent together: a failure after a restored pause not counted",
+    "file": "src/api/http.js",
+    "from": "failures, order: 0 });",
+    "to": "failures, order: Infinity });"
   }
 ]

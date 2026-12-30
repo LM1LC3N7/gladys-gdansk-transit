@@ -47,7 +47,9 @@
   (`<route>:<variant>` that never boards at the stop), else by the destination
   bearing the name of the stop.
 - **A failure pauses its stop only**, a 429 all of them (`entry` in
-  `src/api/http.js`). A pause is only lifted by a request sent after it. A
+  `src/api/http.js`). A pause is only lifted by a request sent after it. The
+  boards refused together by a 429 (ten widgets shown at once) are one failure:
+  each one used to double the pause of them all. A
   failed read stands as long as a good one (about 55 s) for the widgets.
 - **Scenes wait for a vehicle tracked live** by default: a late run stays at its
   scheduled time until its estimate comes (42 to 44 min ahead on 2026-12-30),

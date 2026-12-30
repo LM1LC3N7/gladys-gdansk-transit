@@ -30,6 +30,7 @@ the notes of the version's GitHub Release.
   run starts a scene once per number of minutes.
 - A pause after a 429, a 5xx, a source taken off the server or no answer (1
   minute doubling up to 6 hours, `Retry-After` kept), saved in `/data`, for the
-  failing stop only except after a 429; bounded response bodies; a board older
+  failing stop only except after a 429, where the boards refused together count as
+  one failure; bounded response bodies; a board older
   than 10 minutes, empty or unreadable is said as such, never as "no
   departure".

@@ -332,6 +332,36 @@ test('a pause survives a restart, dated on the wall clock', async (t) => {
   assert.doesNotMatch(JSON.stringify(saved), /\?/);
 });
 
+test('after a restart, a failure still doubles the pause, a good answer lifts it and its count', async (t) => {
+  await dataDir(t);
+  let down = true;
+  stubFetch({ '/departures': () => (down ? { status: 503, body: '' } : 'ok') });
+  for (const [again, minutes] of [
+    [true, 2],
+    [false, 1],
+  ]) {
+    await loadPauses();
+    down = true;
+    await request(TRIPS, { entry: '2101' });
+    await stopPauses();
+    await resetPauseStore();
+    await loadPauses();
+    assert.equal(pausedFor(TRIPS, '2101'), PAUSE_MIN_MS);
+    clock.advance(PAUSE_MIN_MS);
+    down = again;
+    await request(TRIPS, { entry: '2101' });
+    if (!again) {
+      assert.equal(pausedFor(TRIPS, '2101'), 0);
+      down = true;
+      await request(TRIPS, { entry: '2101' });
+    }
+    assert.equal(pausedFor(TRIPS, '2101'), minutes * PAUSE_MIN_MS);
+    await stopPauses();
+    await resetPauseStore();
+    clock.advance(minutes * PAUSE_MIN_MS);
+  }
+});
+
 test('a saved pause past its longest end, or malformed, is dropped', async (t) => {
   const dir = await dataDir(t);
   const key = new URL(TRIPS).origin + new URL(TRIPS).pathname;
@@ -449,4 +479,87 @@ test('an oversized body is not a failure of the source: no pause', async () => {
   stubFetch({ '/departures': new Uint8Array(32) });
   await assert.rejects(readBody(await request(TRIPS), 8), ResponseTooLargeError);
   assert.equal(pausedFor(TRIPS), 0);
+});
+
+// --- Requests in flight together ------------------------------------------------
+
+/** Ten stops of the network, each its own entry. */
+const CODES = ['2101', '2102', '1033', '1016', '1', '2', '3', '4', '5', '6'];
+const boardsPausedFor = () =>
+  CODES.map((code) => pausedFor(NETWORK.departures.urlOf(code), code) / PAUSE_MIN_MS);
+
+/**
+ * Ask the boards of the ten stops at once, answer them one after the other,
+ * read the bodies.
+ * @param {(code: string) => Response | Error} answer
+ */
+async function askAllBoards(answer) {
+  const waiting = [];
+  globalThis.fetch = (url) =>
+    new Promise((resolve, reject) => {
+      const code = new URL(url).searchParams.get('stopId');
+      waiting.push(() => {
+        const answered = answer(code);
+        if (answered instanceof Error) reject(answered);
+        else resolve(answered);
+      });
+    });
+  const reads = Promise.allSettled(
+    CODES.map((code) => request(NETWORK.departures.urlOf(code), { entry: code }).then(readBody)),
+  );
+  for (const settle of waiting) {
+    settle();
+    // Each answer is dealt with before the next one comes.
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  await reads;
+  return waiting.length;
+}
+const everywhere = (minutes) => CODES.map(() => minutes);
+
+test('ten boards refused together by a 429 are one failure of the source, and the pause still grows', async () => {
+  for (const minutes of [1, 2, 4, 8]) {
+    assert.equal(await askAllBoards(() => new Response('', { status: 429 })), CODES.length);
+    assert.deepEqual(boardsPausedFor(), everywhere(minutes));
+    clock.advance(minutes * PAUSE_MIN_MS);
+  }
+  // Refused together, asked for different delays: the longest holds.
+  const delays = { 2101: '600', 2102: '3600' };
+  await askAllBoards(
+    (code) => new Response('', { status: 429, headers: { 'Retry-After': delays[code] ?? '10' } }),
+  );
+  assert.deepEqual(boardsPausedFor(), everywhere(60));
+});
+
+test('the whole network down: every stop pauses alone, one failure a round', async () => {
+  const cutBody = () =>
+    new Response(new ReadableStream({ start: (controller) => controller.error(new Error('cut')) }));
+  for (const answer of [
+    () => new TypeError('fetch failed'),
+    () => new Response('', { status: 503 }),
+    cutBody,
+  ]) {
+    clearPauses();
+    for (const minutes of [1, 2, 4, 8]) {
+      assert.equal(await askAllBoards(answer), CODES.length);
+      assert.deepEqual(boardsPausedFor(), everywhere(minutes));
+      assert.equal(pausedFor(TRIPS), 0, 'the source itself is not paused');
+      clock.advance(minutes * PAUSE_MIN_MS);
+    }
+  }
+});
+
+test('two reads of one entry cut together are one failure', async () => {
+  // The test button of the configuration and the poll may ask the same board.
+  for (const minutes of [1, 2, 4]) {
+    const cut = [];
+    globalThis.fetch = async () =>
+      new Response(new ReadableStream({ start: (controller) => void cut.push(controller) }));
+    const reads = await Promise.all([1, 2].map(() => request(TRIPS, { entry: '2101' })));
+    const bodies = Promise.allSettled(reads.map((response) => readBody(response)));
+    cut.forEach((controller) => controller.error(new Error('cut')));
+    await bodies;
+    assert.equal(pausedFor(TRIPS, '2101'), minutes * PAUSE_MIN_MS);
+    clock.advance(minutes * PAUSE_MIN_MS);
+  }
 });

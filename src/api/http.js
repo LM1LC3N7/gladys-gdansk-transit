@@ -88,7 +88,8 @@ export function setHttpClock(next = {}) {
  * whose board fails (5xx, cut, no answer) must not silence the others: its
  * failures are kept under a key of its own (`entry`). A 429 is about us, not
  * about a stop: it pauses the whole source.
- * `order` places the pause among the requests sent (see `recordSuccess`).
+ * `order` places the pause among the requests sent (see `failuresInARow` and
+ * `recordSuccess`).
  * @type {Map<string, { until: number, failures: number, order: number, status?: number }>}
  */
 const pauses = new Map();
@@ -142,9 +143,21 @@ export function pauseFor(failures, asked) {
   return Math.min(PAUSE_MAX_MS, Math.max(growing, asked ?? 0));
 }
 
-function recordFailure(key, asked, atLeast = 0, status = undefined) {
+/**
+ * The failures in a row of a source, one more included. Requests in flight
+ * together that fail together are one failure: ten stops refused at once must
+ * not pause the source for hours. Only a request sent after the last failure
+ * adds to the count.
+ * @param {{ failures: number, order: number } | undefined} last
+ * @param {number} sentAt the place of the request in `events`
+ */
+function failuresInARow(last, sentAt) {
+  return (last?.failures ?? 0) + (last?.order > sentAt ? 0 : 1);
+}
+
+function recordFailure(key, sentAt, asked, atLeast = 0, status = undefined) {
   const last = pauses.get(key);
-  const failures = Math.max((last?.failures ?? 0) + 1, atLeast);
+  const failures = Math.max(failuresInARow(last, sentAt), atLeast);
   const ms = pauseFor(failures, asked);
   // A second failure already on its way never shortens the pause asked before.
   const until = Math.max(last?.until ?? 0, clock.monotonic() + ms);
@@ -171,11 +184,11 @@ function recordSuccess(key, sentAt) {
  * its headers then stalls (cut by the timeout) or resets the body counts as
  * not answering, and its pause grows like one, although its headers lifted
  * the previous pause.
- * @type {Map<string, number>}
+ * @type {Map<string, { failures: number, order: number }>}
  */
 const bodyFailures = new Map();
-/** The source key of each response `request` returned. */
-const responseKeys = new WeakMap();
+/** The source key of each response `request` returned, and the place of its request. */
+const responseOrigins = new WeakMap();
 
 /**
  * The time left before a source may be read again, in ms (0: now).
@@ -342,13 +355,14 @@ export async function request(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    recordFailure(key, null);
+    recordFailure(key, sentAt, null);
     throw err;
   }
   const gone = pauseGone && (response.status === 404 || response.status === 410);
   if (response.status === 429 || response.status >= 500 || gone) {
     recordFailure(
       response.status === 429 ? sourceKey(url) : key,
+      sentAt,
       retryAfterMs(response.headers.get('retry-after'), response.headers.get('date'), clock.now()),
       0,
       response.status,
@@ -357,7 +371,7 @@ export async function request(
     recordSuccess(key, sentAt);
     recordSuccess(sourceKey(url), sentAt);
   }
-  responseKeys.set(response, key);
+  responseOrigins.set(response, { key, sentAt });
   return response;
 }
 
@@ -376,7 +390,7 @@ export async function readBody(response, maxBytes = MAX_BODY_BYTES) {
     throw new ResponseTooLargeError(maxBytes);
   }
   if (!response.body) return new Uint8Array(0);
-  const key = responseKeys.get(response);
+  const { key, sentAt } = responseOrigins.get(response) ?? {};
   const chunks = [];
   let size = 0;
   try {
@@ -389,9 +403,9 @@ export async function readBody(response, maxBytes = MAX_BODY_BYTES) {
   } catch (err) {
     // A body cut by the timeout or reset: the source did not answer.
     if (key && !(err instanceof ResponseTooLargeError)) {
-      const failures = (bodyFailures.get(key) ?? 0) + 1;
-      bodyFailures.set(key, failures);
-      recordFailure(key, null, failures);
+      const failures = failuresInARow(bodyFailures.get(key), sentAt);
+      bodyFailures.set(key, { failures, order: ++events });
+      recordFailure(key, sentAt, null, failures);
     }
     throw err;
   }

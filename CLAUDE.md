@@ -115,7 +115,8 @@ cards.
   non-commercial, User-Agent with a contact, stay light: keep the caches.
 - **Politeness** (`src/api/http.js`): every request names the integration;
   a 429 pauses that source (origin + path), a 5xx or no answer that stop, for
-  1 minute doubling to 6 hours, never shorter than `Retry-After` (capped at 6 h);
+  1 minute doubling to 6 hours, never shorter than `Retry-After` (capped at 6 h).
+  Requests in flight together that fail together are one failure;
   pauses run on the monotonic clock and are saved in `/data/pauses.json`
   dated on the wall clock.
 
