@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-31
+
 ### Fixed
 
 - A short failure of the Gdańsk open data empties the devices and loses events less often. They show 999
@@ -64,6 +66,7 @@ the notes of the version's GitHub Release.
   than 10 minutes, empty or unreadable is said as such, never as "no
   departure".
 
-[Unreleased]: https://github.com/LM1LC3N7/gladys-gdansk-transit/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/LM1LC3N7/gladys-gdansk-transit/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/LM1LC3N7/gladys-gdansk-transit/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/LM1LC3N7/gladys-gdansk-transit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/LM1LC3N7/gladys-gdansk-transit/releases/tag/v0.1.1
