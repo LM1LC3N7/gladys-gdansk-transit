@@ -70,11 +70,11 @@ When a server is overloaded (HTTP 429, 5xx), no longer publishes the data (HTTP
 404, 410) or does not answer, the integration leaves it alone for a minute, then
 2, 4… up to 6 hours, or longer if the server asks for it (`Retry-After`, capped
 at 6 hours). This pause survives a restart of the integration. One failed read
-changes nothing on the devices; after 3 failed reads in a row (or 5 minutes),
-they show 999, an empty line and the reason in the summary, which the status
-line of the integration gives too, until the next good read. If the reason
-changes, so does the text. A board the source has not updated for more than 10
-minutes is treated the same way.
+changes nothing on the devices; after about 3 minutes of failures (3 failed
+reads in a row at least), they show 999, an empty line and the reason in the
+summary, which the status line of the integration gives too, until the next good
+read. If the reason changes, so does the text. A board the source has not
+updated for more than 10 minutes is treated the same way.
 
 **A stop not served today** (a line that only runs on school days, for example)
 keeps its last board, hours old. The integration cannot tell it from a source

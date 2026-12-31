@@ -10,6 +10,18 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+### Fixed
+
+- A short failure of the Gdańsk open data empties the devices and loses events less often. They show 999
+  or "Unknown" after about 3 minutes, three failed reads in a row at least; it was after three failed
+  reads, one minute when the refresh interval is 30 seconds. "Departure approaching" forgets the
+  thresholds crossed meanwhile only after 5 minutes without a good read.
+- "Traffic message" starts, once, for a message published or ended while the source was not answering,
+  at the first good read. Such an event was lost after three failed reads.
+- A vehicle that left while the reads were failing is not announced any more when they work again.
+- States that Gladys does not accept, for instance while it restarts, no longer count as a failure of
+  the source.
+
 ## [0.1.2] - 2026-12-31
 
 ### Fixed

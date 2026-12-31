@@ -73,11 +73,12 @@ Quand un serveur est surchargé (HTTP 429, 5xx), ne publie plus les données (HT
 404, 410) ou ne répond pas, l’intégration le laisse tranquille une minute, puis
 2, 4… jusqu’à 6 heures, ou plus longtemps s’il le demande (`Retry-After`,
 plafonné à 6 heures). Cette pause survit à un redémarrage de l’intégration. Une
-lecture en échec ne change rien sur les appareils ; après 3 lectures en échec
-d’affilée (ou 5 minutes), ils affichent 999, une ligne vide et la raison dans le
-résumé, et la ligne d’état de l’intégration la dit aussi, jusqu’à la prochaine
-bonne lecture. Si la raison change, le texte change aussi. Un tableau que la
-source n’a pas mis à jour depuis plus de 10 minutes est traité de la même façon.
+lecture en échec ne change rien sur les appareils ; après environ 3 minutes
+d’échecs (au moins 3 lectures en échec d’affilée), ils affichent 999, une ligne
+vide et la raison dans le résumé, et la ligne d’état de l’intégration la dit
+aussi, jusqu’à la prochaine bonne lecture. Si la raison change, le texte change
+aussi. Un tableau que la source n’a pas mis à jour depuis plus de 10 minutes est
+traité de la même façon.
 
 **Un arrêt non desservi aujourd’hui** (une ligne qui ne roule que les jours
 d’école, par exemple) garde son dernier tableau, vieux de plusieurs heures.

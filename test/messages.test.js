@@ -281,19 +281,62 @@ test('the events: only what is new, nothing when one of two messages ends', () =
   assert.deepEqual(events(state('A'), doubtful), []);
 });
 
-test('an outage shows "unknown" with its cause, and fires nothing when it ends', async () => {
-  const gladys = createFakeGladys();
-  await poll(gladys, []);
-  for (let i = 0; i < 3; i += 1) {
-    clearPollSchedule();
-    stubFetch({ [MESSAGES]: messages(Date.now(), [], { age: 3600 }) });
-    await assert.rejects(pollDevice(gladys, { external_id: DEVICE }, config));
+test('an outage shows "unknown" with its cause; what changed meanwhile is news once, at its end', async (t) => {
+  const real = performance.now.bind(performance);
+  let minute = 0;
+  t.mock.method(performance, 'now', () => real() + minute * 60_000);
+  const message = [{ title: 'Objazd', lineNumbers: ['8'] }];
+  for (const [before, after, expected] of [
+    [[], message, ['new_message']],
+    [message, [], ['cleared']],
+    [message, message, []],
+    [[], [], []],
+  ]) {
+    clearSceneMemory();
+    clearOutages();
+    clearStateCache();
+    const gladys = createFakeGladys();
+    await poll(gladys, before);
+    for (let i = 0; i < 7; i += 1) {
+      minute += 1;
+      clearPollSchedule();
+      stubFetch({ [MESSAGES]: messages(Date.now(), [], { age: 3600 }) });
+      await assert.rejects(pollDevice(gladys, { external_id: DEVICE }, config));
+    }
+    assert.equal(at(gladys, 'bus_status'), 'Inconnu');
+    assert.match(
+      at(gladys, 'bus_message'),
+      /plus mis à jour depuis le \d\d\/\d\d\/\d{4} \d\d:\d\d/,
+    );
+    for (let i = 0; i < 3; i += 1) await poll(gladys, after);
+    assert.equal(at(gladys, 'bus_status'), 'Aucun message');
+    assert.deepEqual(
+      gladys.sceneEvents.map(({ data }) => data.event),
+      expected,
+    );
   }
-  assert.equal(at(gladys, 'bus_status'), 'Inconnu');
-  assert.match(at(gladys, 'bus_message'), /plus mis à jour depuis le \d\d\/\d\d\/\d{4} \d\d:\d\d/);
-  await poll(gladys, [{ title: 'Objazd' }]);
-  assert.equal(at(gladys, 'bus_status'), 'Message');
-  assert.deepEqual(gladys.sceneEvents, []);
+});
+
+test('messages announced but not given hide nothing: the end is told once, the return is no news', async () => {
+  const gladys = createFakeGladys();
+  const told = () => gladys.sceneEvents.map(({ data }) => `${data.line} ${data.event}`);
+  const message = [{ title: 'Objazd', lineNumbers: ['8'] }];
+  // One entry is over, the other one cannot be read: it may be about anything.
+  const hidden = [{ title: 'A', publishTo: '2026-12-01' }, 'Objazd'];
+  await poll(gladys, message);
+  await poll(gladys, hidden);
+  assert.equal(at(gladys, 'tram_status'), 'Inconnu');
+  await poll(gladys, message);
+  assert.deepEqual(told(), []);
+  await poll(gladys, hidden);
+  await poll(gladys, []);
+  assert.deepEqual(told(), ['tram cleared']);
+
+  // A line first read while its messages were hidden is followed from then on.
+  clearSceneMemory();
+  gladys.sceneEvents.length = 0;
+  for (const results of [hidden, message, []]) await poll(gladys, results);
+  assert.equal(told().at(-1), 'tram cleared');
 });
 
 test('the widget: valid, a message about both written once, the source and its dates', async () => {

@@ -78,10 +78,11 @@ export function timingOf(departure, language) {
 const previousReadings = new Map();
 
 /**
- * @typedef {{ above: Set<number>, tracked: boolean, fired: Set<string>, refused: Set<string>, seenAt: number }} FollowedRun
+ * @typedef {{ above: Set<number>, tracked: boolean, fired: Set<string>, refused: Set<string>, seenAt: number, missed?: boolean }} FollowedRun
  *   `above`: the marks the run was seen above; `tracked`: a vehicle was seen on
  *   it; `fired`: the events already sent; `refused`: those of the last read that
- *   Gladys did not take; `seenAt` on the monotonic clock
+ *   Gladys did not take; `seenAt` on the monotonic clock; `missed`: whether the last
+ *   read failed
  */
 /** @type {Map<string, Map<string, FollowedRun>>} per blueprint key, then run. */
 const followedRuns = new Map();
@@ -91,7 +92,7 @@ export const FORGET_RUN_MS = 3 * 60 * 60_000;
 
 /**
  * Forget where the runs and the messages of one device stood: the next reading
- * starts afresh (a device in outage, src/devices/outage.js). What was
+ * starts afresh (a stop in a long outage, src/devices/outage.js). What was
  * already sent is remembered: the same bus is not announced twice.
  * @param {string} key the blueprint key
  */
@@ -101,6 +102,15 @@ export function forgetSceneReading(key) {
     run.above.clear();
     run.refused.clear();
   }
+}
+
+/**
+ * A read of one device failed: a bus it would have shown then gone is not announced
+ * at the next good read, when it is on the board for a few seconds more.
+ * @param {string} key the blueprint key
+ */
+export function missSceneReading(key) {
+  for (const run of followedRuns.get(key)?.values() ?? []) run.missed = true;
 }
 
 /** Forget every reading (configuration change, tests). */
@@ -153,6 +163,10 @@ export function departureCrossings(runs, departures, now = performance.now()) {
     run.seenAt = now;
     run.tracked ||= departure.realtime;
     if (run.tracked && !departure.realtime) continue;
+    // It left while the reads were failing: too late for any mark.
+    const { missed } = run;
+    run.missed = false;
+    if (missed && departure.gone) continue;
     const answersTo = departure.realtime ? [TRACKING.LIVE, TRACKING.ALL] : [TRACKING.ALL];
     const markOf = (tracking, threshold) => `${tracking}:${threshold}`;
     for (const threshold of DEPARTURE_THRESHOLDS) {
@@ -229,6 +243,21 @@ export function messageEvents(previous, current) {
 }
 
 /**
+ * The messages to compare the next ones with: a line whose messages were announced
+ * but not given (unknown, without a text) keeps those it had.
+ * @param {{ lines: { id: string, messages: string[] }[] } | undefined} previous
+ * @param {{ lines: { id: string, status: string, messages: string[] }[] }} current
+ */
+function lastKnownMessages(previous, current) {
+  const before = new Map((previous?.lines ?? []).map((line) => [line.id, line]));
+  const hidden = ({ status, messages }) =>
+    status === MESSAGE_STATUS.UNKNOWN && messages.length === 0;
+  return {
+    lines: current.lines.map((line) => (hidden(line) ? (before.get(line.id) ?? line) : line)),
+  };
+}
+
+/**
  * The scene events a read produced, as `{ key, data, refused }`: `key` and `data`
  * ready for `publishSceneEvent`.
  *
@@ -247,7 +276,7 @@ export function messageEvents(previous, current) {
 function sceneEventsOf(blueprint, deviceExternalId, name, reading, language) {
   if (blueprint.type === MESSAGES_TYPE) {
     const previous = previousReadings.get(blueprint.key);
-    previousReadings.set(blueprint.key, reading);
+    previousReadings.set(blueprint.key, lastKnownMessages(previous, reading));
     if (previous === undefined) return [];
     return messageEvents(previous, reading).map(({ line, event, message }) => ({
       key: SCENE_TRIGGERS.NETWORK_MESSAGE,
