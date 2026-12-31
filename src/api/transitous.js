@@ -87,6 +87,12 @@ export function tidyHeadsign(headsign, route) {
   return value || String(headsign ?? '').trim();
 }
 
+// Only the stop itself: by default Transitous answers for the stops around it
+// too (the other side of the street, the next bay), and a busy one fills the answer:
+// the quiet stop next to it would read as empty. One metre: some poles are drawn
+// two metres apart.
+const THIS_STOP_ONLY = '&radius=1&exactRadius=true';
+
 /**
  * The next departures at one Transitous stop id, restricted to the GTFS stops
  * of the code: Transitous answers for every stop of a group (the poles
@@ -96,7 +102,7 @@ export function tidyHeadsign(headsign, route) {
  */
 async function stopTimesAt(id, count) {
   const payload = await getJson(
-    `/v5/stoptimes?stopId=${encodeURIComponent(NETWORK.transitousPrefix + id)}&n=${count}`,
+    `/v5/stoptimes?stopId=${encodeURIComponent(NETWORK.transitousPrefix + id)}&n=${count}${THIS_STOP_ONLY}`,
   );
   const departures = [];
   for (const entry of Array.isArray(payload?.stopTimes) ? payload.stopTimes : []) {

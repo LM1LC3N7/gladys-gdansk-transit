@@ -136,3 +136,24 @@ test('the stop description ages on the monotonic clock, never on the wall clock'
   await describeStop('2101', { mono: 4_000_000 + 2000 });
   assert.equal(calls.length, 2);
 });
+
+/**
+ * Transitous at a crossing: it answers for the stops around too, soonest first and
+ * `n` at most, unless asked for this stop only (as measured on 2026-12-31).
+ */
+const crossing = (own) => (href) => {
+  const query = new URL(href).searchParams;
+  const alone = query.get('radius') === '1' && query.get('exactRadius') === 'true';
+  const busy = Array.from({ length: 30 }, (_, i) => ({ minutes: 1 + 3 * i, stopId: 'busy' }));
+  const listed = [...own, ...(alone ? [] : busy)].sort((a, b) => a.minutes - b.minutes);
+  return stopTimesPayload(NOW, listed.slice(0, Number(query.get('n'))));
+};
+
+test('a quiet stop next to a busy one shows its own departures, in one request', async () => {
+  // Pomorska - Osiedle 03, next to a busy stop.
+  const own = [{ minutes: 125, stopId: '1570' }];
+  const calls = stubFetch({ '/v5/stoptimes': crossing(own) });
+  assert.equal((await stopTimes('1570')).length, 1);
+  assert.equal(calls.length, 1);
+  assert.notEqual(formatRoutes(await describeStop('1570')), '');
+});
