@@ -101,3 +101,5 @@
 ## Next patch
 
 Next patch: with tracking=all, keep the remaining thresholds of a trip that loses its live tracking near the stop unless its last tracked delay was large (src/scenes/triggers.js:155); not seen in Gdansk (0 of 390 crossings missed over 15 minutes); a stop always refused with a 429 before the others are served makes the pause grow for all of them (src/api/http.js, see gladys-dutch-transit 5f1f0b2)
+
+Next patch: say in the docs (EN, FR) that after an outage a threshold may start late, and advise {{minutes}} in the message; one unreadable traffic message out of two in a read is announced again later (src/scenes/triggers.js:251)
