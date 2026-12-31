@@ -31,7 +31,12 @@ import {
 
 const config = normalizeConfig({ stops: '2101', language: 'fr' });
 
+// The polls of a test share one origin: the same run read a second later would have
+// another scheduled time, hence another id.
+let origin = 0;
+
 beforeEach(() => {
+  origin = Date.now();
   clearPollSchedule();
   clearStateCache();
   clearReadings();
@@ -130,8 +135,7 @@ async function poll(gladys, departures, cfg = config) {
   restoreFetch();
   clearPollSchedule();
   clearRealtimeCache();
-  const now = Date.now();
-  const payload = world(now, { 2101: departures });
+  const payload = world(origin, { 2101: departures });
   stubFetch(payload);
   await pollDevice(gladys, STOP_DEVICE, cfg);
 }
