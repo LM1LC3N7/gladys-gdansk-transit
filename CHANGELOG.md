@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
 ### Fixed
 
 - The lines and directions given with a stop, by the stop search and in the suggestions, could be missing
@@ -50,5 +52,6 @@ the notes of the version's GitHub Release.
   than 10 minutes, empty or unreadable is said as such, never as "no
   departure".
 
-[Unreleased]: https://github.com/LM1LC3N7/gladys-gdansk-transit/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/LM1LC3N7/gladys-gdansk-transit/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/LM1LC3N7/gladys-gdansk-transit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/LM1LC3N7/gladys-gdansk-transit/releases/tag/v0.1.1
